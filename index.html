@@ -30,6 +30,12 @@
   .sw.on{box-shadow:0 0 0 2px var(--accent)}
   .swname{font-size:12px;color:var(--muted);margin-top:2px}
   main{display:flex;flex-direction:column;min-width:0}
+  .modelbar{display:flex;align-items:center;gap:8px;padding:10px 12px 2px;background:var(--bg);flex-wrap:wrap}
+  .modelbar .lbl{font-size:12px;font-weight:600;letter-spacing:.06em;text-transform:uppercase;color:var(--accent);margin-right:4px}
+  .modelbar button{display:flex;flex-direction:column;align-items:flex-start;border:1px solid var(--line);background:#fff;border-radius:10px;padding:6px 14px;cursor:pointer;font:inherit;color:var(--ink);text-align:left}
+  .modelbar button small{font-size:11.5px;color:var(--muted)}
+  .modelbar button.on{background:var(--accent);border-color:var(--accent);color:#fff}
+  .modelbar button.on small{color:#f3dfcf}
   nav{display:flex;gap:2px;padding:8px 12px 0;border-bottom:1px solid var(--line);background:var(--bg)}
   nav button{border:1px solid transparent;border-bottom:0;background:none;padding:8px 14px;border-radius:8px 8px 0 0;cursor:pointer;font:inherit;color:var(--muted)}
   nav button.on{background:var(--panel);border-color:var(--line);color:var(--ink);font-weight:600;margin-bottom:-1px}
@@ -81,6 +87,7 @@
     </fieldset>
   </aside>
   <main>
+    <div class="modelbar" id="modelbar"></div>
     <nav>
       <button data-tab="view3d" class="on">Modelo 3D</button>
       <button data-tab="plan">Plano técnico</button>
@@ -119,15 +126,22 @@ import { RoomEnvironment } from 'three/addons/environments/RoomEnvironment.js';
    PARÁMETROS
    ============================================================ */
 const DEF = {
+  model:'m1',
   preset:'prom', bookH:23, bookW:15, bookT:3, hard:true, bookColor:'#6d2a2a',
   Hc:25, Pw:15.5, S:3.5, D:10, F:9, tip:'diagonal', tipDrop:5,
   strapOn:true, strapLen:90, strapW:1, strapY:0, hw:'laton',
   leather:'tabaco', thread:'tono',
-  deco:'ninguna', decoText:'EX LIBRIS', font:'serif', tech:'estampado', decoSize:4, decoPos:'solapa', decoY:5.5,
+  deco:'ninguna', decoText:'EX LIBRIS', font:'serif', tech:'estampado', decoSize:4, decoPos:'solapa', decoY:5.5, decoX:0,
   view:'cerrado'
 };
 const KEY='cubrelibros-v1';
+/* Modelos de funda. Para sumar uno: agregarlo acá y darle su geometría en computeModel(). */
+const MODELS = {
+  m1:{name:'Modelo 1', sub:'Solapa exterior envolvente', both:false},
+  m2:{name:'Modelo 2', sub:'Doble solapa interior, sin solapa ext.', both:true},
+};
 let cfg = Object.assign({}, DEF, JSON.parse(localStorage.getItem(KEY)||'{}'));
+if(!MODELS[cfg.model]) cfg.model='m1';
 
 const PRESETS = {
   prom:  {label:'Promedio · 15 × 23 × 3', W:15, H:23, T:3},
@@ -162,12 +176,12 @@ const HW = {
 };
 const TIPS = {diagonal:'Diagonal (como la foto)', recta:'Recta', punta:'En punta (sobre)', redondeada:'Esquinas redondeadas'};
 const DECOS = {ninguna:'Sin decoración', texto:'Texto', monograma:'Monograma en círculo', marco:'Marco + texto',
-  hoja:'Hoja', montana:'Montañas y sol', brujula:'Rosa de los vientos', pino:'Pino', luna:'Luna y estrellas', pluma:'Pluma'};
+  hoja:'Hoja', montana:'Montañas y sol', brujula:'Rosa de los vientos', pino:'Pino', luna:'Luna y estrellas', pluma:'Pluma', gato:'Gato calicó', lunagato:'Gato en la luna'};
 const FONTS = {serif:'Serif clásica', cursiva:'Cursiva', moderna:'Moderna (palo seco)', maquina:'Máquina de escribir'};
 const FONTCSS = {serif:'600 {s}px Georgia, "Times New Roman", serif', cursiva:'{s}px "Snell Roundhand","Brush Script MT","Segoe Script",cursive',
   moderna:'500 {s}px "Futura","Avenir Next","Helvetica Neue",Arial,sans-serif', maquina:'600 {s}px "American Typewriter","Courier New",monospace'};
 const TECHS = {estampado:'Estampado en seco (hundido)', laser:'Grabado láser (quemado)', dorado:'Estampado dorado (foil)'};
-const POSS = {solapa:'Solapa exterior', tapa:'Tapa delantera (junto al lomo)', lomo:'Lomo (vertical)', contratapa:'Contratapa'};
+const POSS = {solapa:'Solapa exterior', tapa:'Tapa delantera (junto al lomo)', tapacentro:'Tapa delantera (centro)', lomo:'Lomo (vertical)', contratapa:'Contratapa'};
 
 const CONTROLS = [
   {group:'Libro de prueba', items:[
@@ -183,9 +197,9 @@ const CONTROLS = [
     {k:'Pw', type:'range', label:'Ancho de tapa', min:12, max:20, step:0.5},
     {k:'S', type:'range', label:'Lomo', min:1.5, max:6, step:0.5},
     {k:'D', type:'range', label:'Solapas interiores', min:5, max:14, step:0.5},
-    {k:'F', type:'range', label:'Solapa ext. cubre', min:3, max:15, step:0.5},
-    {k:'tip', type:'select', label:'Punta de solapa', options:TIPS},
-    {k:'tipDrop', type:'range', label:'Caída de la punta', min:0, max:10, step:0.5},
+    {k:'F', type:'range', label:'Solapa ext. cubre', min:3, max:15, step:0.5, only:['m1']},
+    {k:'tip', type:'select', label:'Punta de solapa', options:TIPS, only:['m1']},
+    {k:'tipDrop', type:'range', label:'Caída de la punta', min:0, max:10, step:0.5, only:['m1']},
   ]},
   {group:'Cierre', items:[
     {k:'strapOn', type:'check', label:'Mostrar la tira'},
@@ -203,8 +217,9 @@ const CONTROLS = [
     {k:'decoText', type:'text', label:'Texto / iniciales'},
     {k:'font', type:'select', label:'Tipografía', options:FONTS},
     {k:'tech', type:'select', label:'Técnica', options:TECHS},
-    {k:'decoPos', type:'select', label:'Ubicación', options:POSS},
+    {k:'decoPos', type:'select', label:'Ubicación', options:POSS, optOnly:{solapa:['m1']}},
     {k:'decoSize', type:'range', label:'Tamaño', min:1.5, max:9, step:0.5},
+    {k:'decoX', type:'range', label:'Posición horiz.', min:-8, max:8, step:0.25},
     {k:'decoY', type:'range', label:'Altura', min:-10, max:10, step:0.5},
   ]},
 ];
@@ -234,7 +249,7 @@ function buildControls(){
         row.innerHTML=`<label>${it.label}</label><select>${Object.entries(it.options).map(([k,v])=>`<option value="${k}">${v}</option>`).join('')}</select>`;
         const sel=row.querySelector('select');
         sel.addEventListener('change',()=>set(it.k, sel.value));
-        uiRefs[it.k]=()=>{ sel.value=cfg[it.k]; };
+        uiRefs[it.k]=()=>{ if(it.optOnly) sel.querySelectorAll('option').forEach(o=>{ o.hidden=!!(it.optOnly[o.value] && !it.optOnly[o.value].includes(cfg.model)); }); sel.value=cfg[it.k]; };
       } else if(it.type==='text'){
         row=document.createElement('div'); row.className='row wide';
         row.innerHTML=`<label>${it.label}</label><input type="text" maxlength="24">`;
@@ -260,20 +275,25 @@ function buildControls(){
         uiRefs[it.k]=()=>{ row.querySelectorAll('.sw').forEach(el=>el.classList.toggle('on', el.dataset.k===cfg.leather));
           row.querySelector('.swname').textContent='Cuero graso · '+LEATHERS[cfg.leather].name; };
       }
+      if(it.only){ const r=row, f=uiRefs[it.k]; uiRefs[it.k]=()=>{ r.style.display=it.only.includes(cfg.model)?'':'none'; f(); }; }
       fs.appendChild(row);
     }
     controlsEl.appendChild(fs);
   }
 }
-function refreshUI(){ for(const k in uiRefs) uiRefs[k](); }
+const modelbar=document.getElementById('modelbar');
+modelbar.innerHTML='<span class="lbl">Modelo</span>'+Object.entries(MODELS).map(([k,v])=>`<button data-model="${k}"><b>${v.name}</b><small>${v.sub}</small></button>`).join('');
+modelbar.querySelectorAll('button').forEach(b=>b.onclick=()=>set('model', b.dataset.model));
+function refreshUI(){ for(const k in uiRefs) uiRefs[k](); modelbar.querySelectorAll('button').forEach(b=>b.classList.toggle('on', b.dataset.model===cfg.model)); }
 function set(k, v){
   cfg[k]=v;
   if(k==='preset' && PRESETS[v].W){ cfg.bookW=PRESETS[v].W; cfg.bookH=PRESETS[v].H; cfg.bookT=PRESETS[v].T; }
   if(['bookW','bookH','bookT'].includes(k)) cfg.preset='custom';
+  if(k==='model'){ if(cfg.decoPos==='solapa' && MODELS[v].both) cfg.decoPos='tapacentro'; lastView=null; }
   localStorage.setItem(KEY, JSON.stringify(cfg));
   refreshUI(); scheduleRebuild(k==='view');
 }
-document.getElementById('reset').onclick=()=>{ const v=cfg.view; cfg=Object.assign({},DEF,{view:v}); localStorage.setItem(KEY, JSON.stringify(cfg)); refreshUI(); scheduleRebuild(); };
+document.getElementById('reset').onclick=()=>{ const v=cfg.view; cfg=Object.assign({},DEF,{view:v, model:cfg.model}); if(MODELS[cfg.model].both) cfg.decoPos='tapacentro'; lastView=null; localStorage.setItem(KEY, JSON.stringify(cfg)); refreshUI(); scheduleRebuild(); };
 
 document.querySelectorAll('nav button').forEach(b=>b.onclick=()=>{
   document.querySelectorAll('nav button').forEach(x=>x.classList.toggle('on', x===b));
@@ -319,13 +339,19 @@ function makePath(raw){
 }
 
 /* Geometría cerrada para un grosor de libro dado */
-function closedGeom(T, cb, Pw, S, D){
+function closedGeom(T, cb, Pw, S, D, both){
   const zF=T/2+GAP+TH/2, zB=-zF, zPf=T/2-cb-GAP-TH/2;
   const foldRel=arcPts(0,(zPf+zF)/2,AF,(zF-zPf)/2,-PI/2,PI/2,24);
   const fa=plen(foldRel);
   const aS=0.3+T*0.06;
   const spine=arcPts(0,0,aS,zF,PI/2,3*PI/2,60);
   const E=plen(spine);
+  if(both){   // modelo 2: la contratapa también se dobla hacia adentro
+    const Lx=(2*Pw+S-fa-E)/2;
+    const back=arcPts(Lx,(zB-zPf)/2,AF,(zB+zPf)/-2,-PI/2,PI/2,24);
+    const pts=[[Lx-(D-fa/2),zPf], ...foldRel.map(([x,z])=>[x+Lx,z]), ...spine, ...back, [Lx-(D-fa/2),-zPf]];
+    return {path:makePath(pts), Lx, zF, zB, zPf, zEnd:zF, aS, a2:AF+TH, fa, E, wrapLen:0};
+  }
   const Lx=(2*Pw+S-fa/2-E)/2;
   const zEnd=zF+TH+GAP, a2=AF+2*TH+0.2;
   const wrap=arcPts(Lx,(zB+zEnd)/2,a2,(zEnd-zB)/2,-PI/2,PI/2,50);
@@ -333,10 +359,16 @@ function closedGeom(T, cb, Pw, S, D){
   const pts=[[Lx-(D-fa/2),zPf], ...foldRel.map(([x,z])=>[x+Lx,z]), ...spine, ...wrap, [Lx-90,zEnd]];
   return {path:makePath(pts), Lx, zF, zB, zPf, zEnd, aS, a2, fa, E, wrapLen};
 }
-function openGeom(T, cb, Pw, S, D){
+function openGeom(T, cb, Pw, S, D, both){
   const zP=TH/2+GAP+cb+GAP+TH/2;
   const foldRel=arcPts(0,zP/2,AF,zP/2,PI/2,3*PI/2,24);
   const fa=plen(foldRel);
+  if(both){
+    const Lo=(2*Pw+S-fa-T)/2, xF=T/2+Lo;
+    const right=arcPts(xF,zP/2,AF,zP/2,-PI/2,PI/2,24);
+    const pts=[[-xF+(D-fa/2),zP], ...foldRel.map(([x,z])=>[x-xF,z]), [-T/2,0],[T/2,0], ...right, [xF-(D-fa/2),zP]];
+    return {path:makePath(pts), zP, xF, Lo, fa};
+  }
   const Lo=(2*Pw+S-fa/2-T)/2, xF=T/2+Lo;
   const pts=[[-xF+(D-fa/2),zP], ...foldRel.map(([x,z])=>[x-xF,z]), [-T/2,0],[T/2,0],[xF,0],[xF+90,0]];
   return {path:makePath(pts), zP, xF, Lo, fa};
@@ -350,6 +382,7 @@ function computeModel(){
   m.H=cfg.bookH; m.W=cfg.bookW; m.T=cfg.bookT;
   m.cb=cfg.hard?0.25:0.04; m.ov=cfg.hard?0.3:0;
   m.Hc=cfg.Hc; m.Pw=cfg.Pw; m.S=cfg.S; m.D=cfg.D;
+  m.model=cfg.model; m.both=MODELS[cfg.model].both;
   const ref=closedGeom(cfg.S, m.cb, m.Pw, m.S, m.D);
   m.wrapRef=ref.wrapLen;
   m.Fp=ref.wrapLen+cfg.F;             // largo de la solapa exterior en el molde (al centro)
@@ -363,20 +396,37 @@ function computeModel(){
       default: return 0;
     }
   };
-  m.sEnd=(y)=>m.sBF+m.Fp+m.tipOff(y);
+  m.sTot=m.sBF+m.D;                    // modelo 2: largo total del molde
+  if(m.both){ m.Fp=0; m.tipOff=()=>0; }
+  m.sEnd=m.both ? ()=>m.sTot : (y)=>m.sBF+m.Fp+m.tipOff(y);
   let mx=-1e9; for(let i=0;i<=40;i++){ mx=Math.max(mx, m.tipOff(-Hc/2+Hc*i/40)); }
   m.maxLen=m.sBF+m.Fp+mx;
-  m.closed=closedGeom(m.T, m.cb, m.Pw, m.S, m.D);
-  m.open=openGeom(m.T, m.cb, m.Pw, m.S, m.D);
+  m.closed=closedGeom(m.T, m.cb, m.Pw, m.S, m.D, m.both);
+  m.open=openGeom(m.T, m.cb, m.Pw, m.S, m.D, m.both);
   // métricas
   const c=m.closed;
   m.margin=(Hc-m.H)/2;
   m.overhang=c.Lx+AF-m.W;
   const pocketStart=c.Lx-(m.D-c.fa/2);
   m.insert=Math.min(m.W,c.Lx)-pocketStart;
-  m.cover=m.Fp-c.wrapLen;
-  m.sScrew=m.sEnd(cfg.strapY)-2.2;
+  m.cover=m.both ? 0 : m.Fp-c.wrapLen;
+  // modelo 1: tornillo en la punta de la solapa · modelo 2: en la tapa, en la franja libre entre la solapa int. y el lomo
+  m.screwInPocket = m.both && m.Pw-m.D<1.5;
+  m.sScrew=m.both ? (m.screwInPocket ? m.D+m.Pw-0.9 : (3*m.D+m.Pw)/2) : m.sEnd(cfg.strapY)-2.2;
+  m.decoS=decoCenter(m);
   return m;
+}
+
+// centro de la decoración en coordenadas del molde (s). decoX>0 = hacia la derecha mirando la pieza de frente.
+function decoCenter(m){
+  const p=cfg.decoPos==='solapa' && m.both ? 'tapacentro' : cfg.decoPos;
+  let sc;
+  if(p==='solapa') sc=m.sEnd(cfg.decoY)-Math.max(cfg.decoSize/2+0.8, m.cover/2);
+  else if(p==='tapa') sc=m.D+m.Pw-Math.min(cfg.decoSize/2+0.8, m.Pw/2);
+  else if(p==='tapacentro') sc=m.D+m.Pw/2;
+  else if(p==='lomo') sc=m.D+m.Pw+m.S/2;
+  else sc=m.D+m.Pw+m.S+m.Pw/2;
+  return {pos:p, sc: sc - (p==='lomo' ? Math.max(-m.S/2, Math.min(m.S/2, cfg.decoX)) : cfg.decoX)};
 }
 
 /* ============================================================
@@ -465,6 +515,90 @@ function fitText(x, text, fontKey, maxW, maxS){
 }
 function initials(t){ const w=t.trim().split(/\s+/).filter(Boolean); return (w.length>1? w.map(s=>s[0]).join('') : t.trim().slice(0,3)).toUpperCase().slice(0,3); }
 function star(x,cx,cy,R,r,n=5,rot=-PI/2){ x.beginPath(); for(let i=0;i<2*n;i++){ const rr=i%2?r:R, a=rot+i*PI/n; x.lineTo(cx+rr*Math.cos(a), cy+rr*Math.sin(a)); } x.closePath(); x.fill(); }
+/* Gato calicó minimalista: silueta en línea, manchas negras = relleno, manchas naranjas = rayado.
+   Sentado de frente, como la foto: oreja izq. y nuca negras, oreja der. y ojo der. naranjas,
+   flanco izq. negro y naranja, cola naranja. */
+function drawCat(x){
+  const body=new Path2D(`M352 132 L430 250 Q512 226 594 250 L672 132 Q700 220 694 300 Q714 400 642 452
+    Q612 474 596 494 C690 548 742 700 712 860 Q702 928 632 928 L392 928 Q322 928 312 860
+    C282 700 334 548 428 494 Q412 474 382 452 Q310 400 330 300 Q324 220 352 132 Z`);
+  const tail=new Path2D(`M690 878 C800 902 874 850 872 760 C870 700 840 662 812 640
+    Q790 628 784 650 C810 690 832 740 822 790 C810 842 760 848 706 840 Z`);
+  const hatch=(clip)=>{ x.save(); x.clip(clip); x.lineWidth=10; x.beginPath();
+    for(let k=-1024;k<1024;k+=28){ x.moveTo(k,0); x.lineTo(k+1024,1024); } x.stroke(); x.restore(); };
+  // manchas, recortadas a la silueta
+  x.save(); x.clip(body);
+  x.fill(new Path2D('M300 100 L476 100 Q488 214 452 262 Q408 300 300 292 Z'));                  // negro: oreja y nuca izq.
+  x.fill(new Path2D('M270 540 Q392 506 470 566 Q500 650 432 704 Q356 734 280 690 Z'));        // negro: lomo/flanco izq.
+  x.fill(new Path2D('M650 760 Q706 744 740 790 L740 900 Q690 880 650 830 Z'));               // negro: anca der.
+  hatch(new Path2D('M560 238 L690 100 L760 300 Q730 396 634 392 Q570 370 556 300 Z'));       // naranja: oreja y ojo der.
+  hatch(new Path2D('M262 700 Q360 742 452 706 Q478 806 420 870 Q330 900 270 846 Z'));        // naranja: flanco izq.
+  hatch(new Path2D('M600 520 Q676 530 704 600 Q680 640 630 616 Q596 580 600 520 Z'));        // naranja: hombro der.
+  x.restore();
+  hatch(tail);
+  // contorno
+  x.lineWidth=22; x.stroke(body); x.stroke(tail);
+  // patas delanteras
+  x.lineWidth=14; x.beginPath(); x.moveTo(512,730); x.lineTo(512,928); x.stroke();
+  // ojos (con aire alrededor para que se lean sobre la mancha) y nariz
+  for(const ex of [452,572]){
+    x.globalCompositeOperation='destination-out'; x.beginPath(); x.ellipse(ex,352,40,28,0,0,2*PI); x.fill();
+    x.globalCompositeOperation='source-over'; x.beginPath(); x.ellipse(ex,352,26,17,0,0,2*PI); x.fill();
+  }
+  x.beginPath(); x.moveTo(492,404); x.lineTo(532,404); x.lineTo(512,428); x.closePath(); x.fill();
+}
+/* Gato negro sentado en una luna creciente con ornamento tipo mandala y flores abajo a la izquierda. */
+function drawMoonCat(x){
+  x.save(); x.translate(512,512); x.scale(0.92,0.92); x.translate(-512,-512);
+  const O={x:470,y:540,r:440}, I={x:600,y:462,r:352};
+  const circ=(c,r=c.r)=>{ const p=new Path2D(); p.arc(c.x,c.y,r,0,2*PI); return p; };
+  const outsideI=new Path2D(); outsideI.rect(-10,-10,1044,1044); outsideI.arc(I.x,I.y,I.r,0,2*PI);
+  // contorno de la luna
+  x.lineWidth=20;
+  x.save(); x.clip(outsideI,'evenodd'); x.stroke(circ(O)); x.restore();
+  x.save(); x.clip(circ(O)); x.stroke(circ(I)); x.restore();
+  // ornamento dentro de la banda
+  x.save(); x.clip(circ(O)); x.clip(outsideI,'evenodd');
+  x.lineWidth=7; x.stroke(circ(O,O.r-34));
+  for(let a=0;a<2*PI;a+=PI/40){ x.beginPath(); x.arc(O.x+(O.r-17)*Math.cos(a), O.y+(O.r-17)*Math.sin(a), 6, 0, 2*PI); x.fill(); }
+  x.lineWidth=9;
+  for(let k=0;k<20;k++){
+    const a=k*2*PI/20, ca=Math.cos(a), sa=Math.sin(a), px=-sa, py=ca;
+    const P=(r,o)=>[O.x+ca*r+px*o, O.y+sa*r+py*o];
+    // pétalo radial con nervadura
+    const [x0,y0]=P(150,0), [x1,y1]=P(400,0), [l1,l2]=P(280,-58), [r1,r2]=P(280,58);
+    x.beginPath(); x.moveTo(x0,y0); x.quadraticCurveTo(l1,l2,x1,y1); x.quadraticCurveTo(r1,r2,x0,y0); x.stroke();
+    const [m0,n0]=P(200,0), [m1,n1]=P(360,0); x.beginPath(); x.moveTo(m0,n0); x.lineTo(m1,n1); x.stroke();
+    // espiral entre pétalos
+    const b=a+PI/20, [sx,sy]=[O.x+Math.cos(b)*330, O.y+Math.sin(b)*330];
+    x.beginPath(); for(let t=0;t<3.6*PI;t+=0.2){ const rr=4+t*3.2; x.lineTo(sx+rr*Math.cos(t+b), sy+rr*Math.sin(t+b)); } x.stroke();
+  }
+  x.restore();
+  // flores abajo a la izquierda (se limpia el fondo detrás)
+  const flower=(cx,cy,R,rot)=>{
+    x.save(); x.globalCompositeOperation='destination-out'; x.beginPath(); x.arc(cx,cy,R*1.12,0,2*PI); x.fill(); x.restore();
+    x.lineWidth=12;
+    for(let i=0;i<5;i++){ const a=rot+i*2*PI/5; x.save(); x.translate(cx+Math.cos(a)*R*0.52, cy+Math.sin(a)*R*0.52); x.rotate(a);
+      x.beginPath(); x.ellipse(0,0,R*0.5,R*0.36,0,0,2*PI); x.stroke(); x.restore(); }
+    x.beginPath(); x.arc(cx,cy,R*0.2,0,2*PI); x.fill();
+  };
+  const leaf=(cx,cy,L,a)=>{
+    x.save(); x.translate(cx,cy); x.rotate(a);
+    x.globalCompositeOperation='destination-out'; x.beginPath(); x.moveTo(0,0); x.quadraticCurveTo(L/2,-L*0.36,L,0); x.quadraticCurveTo(L/2,L*0.36,0,0); x.fill();
+    x.globalCompositeOperation='source-over'; x.lineWidth=11; x.stroke();
+    x.lineWidth=7; x.beginPath(); x.moveTo(L*0.1,0); x.lineTo(L*0.85,0); x.stroke(); x.restore();
+  };
+  leaf(150,690,150,-2.6); leaf(150,830,115,2.75); leaf(330,930,140,1.9); leaf(250,610,120,-2.0);
+  flower(225,745,118,0.3); flower(345,870,92,-0.2);
+  // gato de espaldas, sentado sobre el borde interior
+  const cat=new Path2D(`M622 806 C586 736 596 640 640 592 Q614 562 618 522 L612 446 L662 480 Q692 472 722 480
+    L772 446 L764 522 Q768 562 742 592 C786 640 796 736 760 806 Z`);
+  x.save(); x.globalCompositeOperation='destination-out'; x.lineWidth=26; x.stroke(cat); x.restore();
+  x.fill(cat);
+  x.lineWidth=26; x.beginPath(); x.moveTo(730,796); x.bezierCurveTo(760,870,690,900,700,950);
+  x.bezierCurveTo(708,995,770,995,776,960); x.stroke();
+  x.restore();
+}
 function drawDeco(){
   const x=decoCanvas.getContext('2d'), N=1024, C=512;
   x.setTransform(1,0,0,1,0,0); x.clearRect(0,0,N,N);
@@ -507,6 +641,8 @@ function drawDeco(){
       x.lineWidth=20; x.beginPath(); x.moveTo(0,-450); x.bezierCurveTo(230,-300,220,100,15,300); x.moveTo(0,-450); x.bezierCurveTo(-230,-300,-210,100,-5,300); x.stroke();
       x.lineWidth=9; for(let i=0;i<9;i++){ const y=-340+i*68; x.beginPath(); x.moveTo(4,y+30); x.lineTo(150-i*6,y-40); x.moveTo(-2,y+30); x.lineTo(-150+i*6,y-40); x.stroke(); }
       x.restore(); break; }
+    case 'gato': drawCat(x); break;
+    case 'lunagato': drawMoonCat(x); break;
   }
   decoTex.needsUpdate=true;
 }
@@ -602,13 +738,14 @@ function build3D(m){
     : (u,y)=>{ const c=path.at(m.sBF-m.D+u); return {p:[c.x-c.nx*pocketOff, c.z-c.nz*pocketOff+lift, -y], n:[-c.nx,-c.nz,0]}; };
 
   // --- pieza principal ---
-  const dsA=0.12, NA=Math.ceil(m.sBF/dsA), NB=90, rows=56;
-  const colsS=[]; for(let i=0;i<NA;i++) colsS.push(m.sBF*i/NA);
+  const sMain=m.both ? m.sTot : m.sBF;
+  const dsA=0.12, NA=Math.ceil(sMain/dsA), NB=m.both?0:90, rows=56;
+  const colsS=[]; for(let i=0;i<NA;i++) colsS.push(sMain*i/NA);
   const bendA=colsS.map(s=>path.bend(s));
   const main=buildSheet(NA+NB+1, rows, (i,j)=>{
     const y=-Hc/2+Hc*j/(rows-1);
     let s, b;
-    if(i<NA){ s=colsS[i]; b=bendA[i]; } else { const u=(i-NA)/NB; s=m.sBF+u*(m.sEnd(y)-m.sBF); b=path.bend(s); }
+    if(i<NA){ s=colsS[i]; b=bendA[i]; } else { const u=NB?(i-NA)/NB:0; s=sMain+u*(m.sEnd(y)-sMain); b=path.bend(s); }
     const q=mainMap(s,y);
     return {p:q.p, n:q.n, uv:[s/22, y/22], b:Math.min(1, b*0.09)};
   }, TH, leatherCol);
@@ -616,7 +753,7 @@ function build3D(m){
 
   // --- bolsillo trasero (pieza aparte) ---
   const pr=20, pc=60;
-  group.add(buildSheet(pc, pr, (i,j)=>{ const u=m.D*i/(pc-1), y=-Hc/2+Hc*j/(pr-1); const q=pocketMap(u,y); return {p:q.p, n:q.n, uv:[u/22+0.3,y/22], b:0}; }, TH, leatherCol));
+  if(!m.both) group.add(buildSheet(pc, pr, (i,j)=>{ const u=m.D*i/(pc-1), y=-Hc/2+Hc*j/(pr-1); const q=pocketMap(u,y); return {p:q.p, n:q.n, uv:[u/22+0.3,y/22], b:0}; }, TH, leatherCol));
 
   // --- costuras ---
   const st=[]; const yS=Hc/2-0.45, pitch=0.4;
@@ -632,10 +769,13 @@ function build3D(m){
     seam(mainMap, 0.2, m.D-0.3, yy, true);
     seam(mainMap, m.D+0.3, 2*m.D-0.2, yy, true);
     seam(mainMap, m.sBF-m.D+0.2, m.sBF-0.3, yy, true);
-    seam(pocketMap, 0.2, m.D-0.3, yy, true);
+    if(m.both) seam(mainMap, m.sBF+0.3, m.sTot-0.2, yy, true);
+    else seam(pocketMap, 0.2, m.D-0.3, yy, true);
   }
-  seam((s,y)=>mainMap(s,y), -yS, yS, m.sBF-0.45, false);
-  seam(pocketMap, -yS, yS, m.D-0.45, false);
+  if(!m.both){
+    seam((s,y)=>mainMap(s,y), -yS, yS, m.sBF-0.45, false);
+    seam(pocketMap, -yS, yS, m.D-0.45, false);
+  }
   const stGeo=new THREE.BoxGeometry(0.27,0.03,0.075);
   const inst=new THREE.InstancedMesh(stGeo, mats.thread, st.length);
   const M=new THREE.Matrix4(), bb=new THREE.Vector3(), nn=new THREE.Vector3();
@@ -660,12 +800,9 @@ function build3D(m){
   // --- decoración ---
   if(cfg.deco!=='ninguna'){
     drawDeco();
-    let sc, ySz=cfg.decoSize, sSz=cfg.decoSize, rot=false;
-    if(cfg.decoPos==='solapa') sc=m.sEnd(cfg.decoY)-Math.max(cfg.decoSize/2+0.8, m.cover/2);
-    else if(cfg.decoPos==='tapa') sc=m.D+m.Pw-Math.min(cfg.decoSize/2+0.8, m.Pw/2);
-    else if(cfg.decoPos==='lomo'){ sc=m.D+m.Pw+m.S/2; rot=true; sSz=Math.min(cfg.decoSize, m.S*0.95); ySz=cfg.decoSize; }
-    else sc=m.D+m.Pw+m.S+m.Pw/2;
-    const yc = cfg.decoPos==='lomo' ? cfg.decoY*0.4 : cfg.decoY;
+    const sc=m.decoS.sc, rot=m.decoS.pos==='lomo';
+    const ySz=cfg.decoSize, sSz=rot ? Math.min(cfg.decoSize, m.S*0.95) : cfg.decoSize;
+    const yc = rot ? cfg.decoY*0.4 : cfg.decoY;
     const nu=40, nv=40, pos=[], uv=[], idx=[];
     for(let j=0;j<=nv;j++) for(let i=0;i<=nu;i++){
       const s=sc+(i/nu-0.5)*sSz, y=yc+(j/nv-0.5)*ySz; const q=mainMap(s,y);
@@ -790,18 +927,19 @@ function renderInfo(m){
   items.push(`Margen arriba/abajo: <b>${fmt(m.margin)} cm</b>`);
   items.push(`Sobra en el canto de apertura: <b>${fmt(Math.max(0,m.overhang))} cm</b>`);
   items.push(`La tapa del libro entra en la solapa: <b>${fmt(Math.max(0,Math.min(m.insert,m.D)))} cm</b> de ${fmt(m.D)}`);
-  items.push(`La solapa exterior cubre: <b>${fmt(m.cover)} cm</b> del frente`);
+  if(!m.both) items.push(`La solapa exterior cubre: <b>${fmt(m.cover)} cm</b> del frente`);
   if(m.turns) items.push(`Tira: <b>${fmt(m.turns)} vueltas</b> + ${fmt(m.tail,0)} cm de cola`);
   if(m.margin<0) W.push(`El libro es más alto que la funda: sobresale ${fmt(-m.margin)} cm arriba y abajo.`);
   else if(m.margin<0.3) W.push('Queda muy justo de alto.');
   if(m.overhang<0) W.push(`No cierra bien: le faltan ${fmt(-2*m.overhang)} cm de cuero alrededor; el libro quedaría entreabierto o forzado.`);
   if(m.insert<5) W.push(`La tapa entra sólo ${fmt(Math.max(0,m.insert))} cm en la solapa: agarre flojo.`);
   if(m.overhang>2.5) W.push(`Sobra mucho cuero en el canto (${fmt(m.overhang)} cm): se va a ver holgada.`);
-  if(m.cover<3) W.push('La solapa exterior casi no llega al frente.');
+  if(!m.both && m.cover<3) W.push('La solapa exterior casi no llega al frente.');
+  if(m.screwInPocket && cfg.strapOn) W.push('No queda franja libre entre la solapa int. y el lomo: el tornillo atraviesa la solapa delantera.');
   if(m.turns!=null && m.turns<1) W.push('La tira no alcanza para dar una vuelta completa.');
-  const area=(m.maxLen*m.Hc + m.D*m.Hc + cfg.strapLen*cfg.strapW)/10000;
+  const area=(m.maxLen*m.Hc + (m.both?0:m.D*m.Hc) + cfg.strapLen*cfg.strapW)/10000;
   const infoEl=document.getElementById('info');
-  infoEl.innerHTML = `<h3 title="Clic para plegar/desplegar" style="cursor:pointer">▾ Libro ${fmt(m.W)} × ${fmt(m.H)} × ${fmt(m.T)} en funda de ${fmt(m.Hc)} cm</h3>
+  infoEl.innerHTML = `<h3 title="Clic para plegar/desplegar" style="cursor:pointer">▾ ${MODELS[m.model].name} · libro ${fmt(m.W)} × ${fmt(m.H)} × ${fmt(m.T)} en funda de ${fmt(m.Hc)} cm</h3>
     <ul>${items.map(s=>`<li>${s}</li>`).join('')}</ul>
     ${W.length? `<ul style="margin-top:6px">${W.map(s=>`<li class="warn">${s}</li>`).join('')}</ul>` : `<div class="okk" style="margin-top:6px">✓ Este libro entra bien.</div>`}
     <div style="margin-top:6px;color:var(--muted)">Pieza principal ${fmt(m.maxLen)} × ${fmt(m.Hc)} cm · cuero neto ≈ ${fmt(area,3)} m²</div>`;
@@ -813,7 +951,7 @@ function renderInfo(m){
 function renderPlan(m){
   const Hc=m.Hc, L=m.maxLen, D=m.D, Pw=m.Pw, S=m.S, sBF=m.sBF;
   const mg=4.5, gap=9;
-  const stripShown=Math.min(cfg.strapLen, L-D-6);
+  const stripShown=Math.min(cfg.strapLen, m.both ? L-2 : L-D-6);
   const VW=L+2*mg, VH=mg+Hc+gap+Hc+mg+2;
   const Y=(y)=>mg+Hc/2-y;      // y del molde -> svg
   const X=(s)=>mg+s;
@@ -833,42 +971,45 @@ function renderPlan(m){
   // costuras
   const yS=Hc/2-0.45;
   const hst=(a,b,y)=>`<line class="st" x1="${X(a)}" y1="${Y(y)}" x2="${X(b)}" y2="${Y(y)}"/>`;
-  for(const yy of [yS,-yS]){ o+=hst(0.2,D-0.3,yy)+hst(D+0.3,2*D-0.2,yy)+hst(sBF-D+0.2,sBF-0.3,yy); }
-  o+=`<line class="st" x1="${X(sBF-0.45)}" y1="${Y(yS)}" x2="${X(sBF-0.45)}" y2="${Y(-yS)}"/>`;
+  for(const yy of [yS,-yS]){ o+=hst(0.2,D-0.3,yy)+hst(D+0.3,2*D-0.2,yy)+hst(sBF-D+0.2,sBF-0.3,yy); if(m.both) o+=hst(sBF+0.3,L-0.2,yy); }
+  if(!m.both) o+=`<line class="st" x1="${X(sBF-0.45)}" y1="${Y(yS)}" x2="${X(sBF-0.45)}" y2="${Y(-yS)}"/>`;
   // tornillo
   o+=`<circle cx="${X(m.sScrew)}" cy="${Y(cfg.strapY)}" r=".22" fill="#fff" stroke="#2b2520" stroke-width=".06"/><circle cx="${X(m.sScrew)}" cy="${Y(cfg.strapY)}" r=".04" fill="#2b2520"/>`;
   o+=`<text class="tm" x="${X(m.sScrew)}" y="${Y(cfg.strapY)+1.0}" text-anchor="middle">Ø 4,5 mm</text><text class="tm" x="${X(m.sScrew)}" y="${Y(cfg.strapY)+1.8}" text-anchor="middle">tornillo Chicago</text>`;
   // decoración
   if(cfg.deco!=='ninguna'){
-    let sc; if(cfg.decoPos==='solapa') sc=m.sEnd(cfg.decoY)-Math.max(cfg.decoSize/2+0.8, m.cover/2); else if(cfg.decoPos==='tapa') sc=D+Pw-Math.min(cfg.decoSize/2+0.8,Pw/2); else if(cfg.decoPos==='lomo') sc=D+Pw+S/2; else sc=D+Pw+S+Pw/2;
-    const sw = cfg.decoPos==='lomo'?Math.min(cfg.decoSize,S*0.95):cfg.decoSize, yc=cfg.decoPos==='lomo'?cfg.decoY*0.4:cfg.decoY;
+    const sc=m.decoS.sc, lomo=m.decoS.pos==='lomo';
+    const sw = lomo?Math.min(cfg.decoSize,S*0.95):cfg.decoSize, yc=lomo?cfg.decoY*0.4:cfg.decoY;
     o+=`<rect x="${X(sc-sw/2)}" y="${Y(yc+cfg.decoSize/2)}" width="${sw}" height="${cfg.decoSize}" fill="none" stroke="#b07a3a" stroke-width=".05" stroke-dasharray=".2 .15"/><text class="tm" x="${X(sc)}" y="${Y(yc-cfg.decoSize/2)+0.8}" text-anchor="middle">decoración (lado flor)</text>`;
   }
   // etiquetas de zonas
   const lab=(s,txt,sub)=>`<text class="tl" x="${X(s)}" y="${Y(0)}" text-anchor="middle">${txt}</text>${sub?`<text class="tm" x="${X(s)}" y="${Y(0)+0.9}" text-anchor="middle">${sub}</text>`:''}`;
-  o+=lab(D/2,'SOLAPA INT.','se dobla hacia adentro')+lab(D+Pw/2,'TAPA DELANTERA')+lab(D+Pw+S/2,'LOMO')+lab(D+Pw+S+Pw/2,'TAPA TRASERA','bolsillo B cosido acá')+lab(sBF+m.Fp/2-1,'SOLAPA EXT.','envuelve el canto').replace(/y="([\d.]+)"/g,(a,v)=>`y="${+v-3}"`);
-  o+=`<text class="tm" x="${X(D)+0.25}" y="${Y(Hc/2)+0.8}">pliegue</text><text class="tm" x="${X(sBF)+0.25}" y="${Y(Hc/2)+0.8}">canto trasero</text>`;
+  o+=lab(D/2,'SOLAPA INT.','se dobla hacia adentro')+lab(D+Pw/2,'TAPA DELANTERA')+lab(D+Pw+S/2,'LOMO')+lab(D+Pw+S+Pw/2,'TAPA TRASERA',m.both?'':'bolsillo B cosido acá')
+    +(m.both ? lab(sBF+D/2,'SOLAPA INT.','se dobla hacia adentro') : lab(sBF+m.Fp/2-1,'SOLAPA EXT.','envuelve el canto').replace(/y="([\d.]+)"/g,(a,v)=>`y="${+v-3}"`));
+  o+=`<text class="tm" x="${X(D)+0.25}" y="${Y(Hc/2)+0.8}">pliegue</text><text class="tm" x="${X(sBF)+0.25}" y="${Y(Hc/2)+0.8}">${m.both?'pliegue':'canto trasero'}</text>`;
   // cotas
   const hdim=(a,b,y,txt)=>`<line class="dim" x1="${X(a)}" y1="${y}" x2="${X(b)}" y2="${y}" marker-start="url(#ar)" marker-end="url(#ar)"/><text class="t" x="${(X(a)+X(b))/2}" y="${y-0.25}" text-anchor="middle">${txt}</text>`;
   const ext=(s,y1,y2)=>`<line stroke="#aaa" stroke-width=".02" x1="${X(s)}" y1="${y1}" x2="${X(s)}" y2="${y2}"/>`;
   const yB=Y(-Hc/2)+1.6;
-  let segs=[[0,D,`${fmt(D)}`],[D,D+Pw,`${fmt(Pw)}`],[D+Pw,D+Pw+S,`${fmt(S)}`],[D+Pw+S,sBF,`${fmt(Pw)}`],[sBF,sBF+m.Fp,`${fmt(m.Fp)} (al centro)`]];
+  let segs=[[0,D,`${fmt(D)}`],[D,D+Pw,`${fmt(Pw)}`],[D+Pw,D+Pw+S,`${fmt(S)}`],[D+Pw+S,sBF,`${fmt(Pw)}`], m.both ? [sBF,L,`${fmt(D)}`] : [sBF,sBF+m.Fp,`${fmt(m.Fp)} (al centro)`]];
   for(const [a,b,t] of segs){ o+=ext(a,Y(-Hc/2),yB+0.3)+hdim(a,b,yB,t); }
-  o+=ext(sBF+m.Fp,Y(0),yB+0.3);
+  o+=ext(m.both?L:sBF+m.Fp,Y(0),yB+0.3);
   o+=ext(0,Y(Hc/2)-2.6,Y(Hc/2))+ext(L,Y(Hc/2)-2.6,Y(Hc/2))+hdim(0,L,Y(Hc/2)-2,`largo total ${fmt(L)} cm`);
   o+=`<line class="dim" x1="${mg-1.6}" y1="${Y(Hc/2)}" x2="${mg-1.6}" y2="${Y(-Hc/2)}" marker-start="url(#ar)" marker-end="url(#ar)"/><text class="t" transform="translate(${mg-1.9},${Y(0)}) rotate(-90)" text-anchor="middle">${fmt(Hc)}</text>`;
-  if(cfg.tip!=='recta' && cfg.tipDrop>0) o+=`<text class="tm" x="${X(L)+0.3}" y="${Y(-Hc/2)}" >caída ${fmt(cfg.tipDrop)}</text>`;
+  if(!m.both && cfg.tip!=='recta' && cfg.tipDrop>0) o+=`<text class="tm" x="${X(L)+0.3}" y="${Y(-Hc/2)}" >caída ${fmt(cfg.tipDrop)}</text>`;
   o+=`<text class="tl" x="${X(0)}" y="${Y(Hc/2)-3}" >A · PIEZA PRINCIPAL ×1</text>`;
   // pieza B
   const oy=Y(-Hc/2)+gap, by=(y)=>oy+Hc/2-y;
+  if(!m.both){
   o+=`<text class="tl" x="${X(0)}" y="${oy-0.6}">B · BOLSILLO TRASERO ×1</text>`;
   o+=`<rect class="cut" x="${X(0)}" y="${oy}" width="${D}" height="${Hc}"/>`;
   for(const yy of [yS,-yS]) o+=`<line class="st" x1="${X(0.2)}" y1="${by(yy)}" x2="${X(D-0.3)}" y2="${by(yy)}"/>`;
   o+=`<line class="st" x1="${X(D-0.45)}" y1="${by(yS)}" x2="${X(D-0.45)}" y2="${by(-yS)}"/>`;
   o+=`<text class="tm" x="${X(D/2)}" y="${by(0)}" text-anchor="middle">${fmt(D)} × ${fmt(Hc)}</text><text class="tm" x="${X(D/2)}" y="${by(0)+0.9}" text-anchor="middle">borde cosido → canto</text>`;
-  // pieza C
-  const cx0=X(D+5), cy=oy+2;
-  o+=`<text class="tl" x="${cx0}" y="${cy-1.4}">C · TIRA ×1 — ${fmt(cfg.strapLen,0)} × ${fmt(cfg.strapW)} cm</text>`;
+  }
+  // pieza tira
+  const cx0=m.both?X(0):X(D+5), cy=oy+2;
+  o+=`<text class="tl" x="${cx0}" y="${cy-1.4}">${m.both?'B':'C'} · TIRA ×1 — ${fmt(cfg.strapLen,0)} × ${fmt(cfg.strapW)} cm</text>`;
   if(stripShown<cfg.strapLen){
     const h=stripShown/2-0.6;
     o+=`<rect class="cut" x="${cx0}" y="${cy}" width="${h}" height="${cfg.strapW}"/><rect class="cut" x="${cx0+h+1.2}" y="${cy}" width="${h}" height="${cfg.strapW}"/>`;
@@ -879,18 +1020,21 @@ function renderPlan(m){
   // notas
   const notes=[`Cuero graso (pull-up) 1,4–1,6 mm · ${LEATHERS[cfg.leather].name} · cantos crudos, apenas lijados`,
     `Costura: máquina, aguja cuero 130/705 H LL n.º 100, hilo poliéster grueso ${THREADS[cfg.thread].name.toLowerCase()}, puntada 4 mm, a 4,5 mm del borde`,
-    `Diseñada para libro de referencia ${fmt(Pw-0.5)} × ${fmt(Hc-2)} × ${fmt(S-0.5)} cm (aprox.) · la solapa ext. cubre ${fmt(cfg.F)} cm con el lomo de referencia`,
+    m.both ? `Diseñada para libro de referencia ${fmt(Pw-0.5)} × ${fmt(Hc-2)} × ${fmt(S-0.5)} cm (aprox.) · las dos solapas int. se doblan y se cosen solo arriba y abajo`
+           : `Diseñada para libro de referencia ${fmt(Pw-0.5)} × ${fmt(Hc-2)} × ${fmt(S-0.5)} cm (aprox.) · la solapa ext. cubre ${fmt(cfg.F)} cm con el lomo de referencia`,
     `Cada costura atraviesa 2 capas. Probar antes en un retazo.`];
   notes.forEach((n,i)=>{ o+=`<text class="t" x="${cx0}" y="${cy+5+i*1.1}">• ${n}</text>`; });
   o+='</svg>';
   document.getElementById('planSvg').innerHTML=o;
-  const area=(L*Hc + D*Hc + cfg.strapLen*cfg.strapW)/10000;
+  const area=(L*Hc + (m.both?0:D*Hc) + cfg.strapLen*cfg.strapW)/10000;
   document.getElementById('cutlist').innerHTML=`<table class="cut"><tr><th>Pieza</th><th>Medida</th><th>Cant.</th><th>Notas</th></tr>
-    <tr><td>A · Principal</td><td>${fmt(L)} × ${fmt(Hc)} cm</td><td>1</td><td>Incluye la solapa int. delantera (se dobla) y la solapa exterior</td></tr>
-    <tr><td>B · Bolsillo trasero</td><td>${fmt(D)} × ${fmt(Hc)} cm</td><td>1</td><td>Cosido arriba, abajo y en el canto trasero</td></tr>
-    <tr><td>C · Tira</td><td>${fmt(cfg.strapLen,0)} × ${fmt(cfg.strapW)} cm</td><td>1</td><td>Si el cuero no da para un largo, se puede cortar en diagonal o empalmar</td></tr>
+    ${m.both
+      ? `<tr><td>A · Principal</td><td>${fmt(L)} × ${fmt(Hc)} cm</td><td>1</td><td>Las dos puntas (${fmt(D)} cm) se doblan hacia adentro y se cosen arriba y abajo</td></tr>`
+      : `<tr><td>A · Principal</td><td>${fmt(L)} × ${fmt(Hc)} cm</td><td>1</td><td>Incluye la solapa int. delantera (se dobla) y la solapa exterior</td></tr>
+    <tr><td>B · Bolsillo trasero</td><td>${fmt(D)} × ${fmt(Hc)} cm</td><td>1</td><td>Cosido arriba, abajo y en el canto trasero</td></tr>`}
+    <tr><td>${m.both?'B':'C'} · Tira</td><td>${fmt(cfg.strapLen,0)} × ${fmt(cfg.strapW)} cm</td><td>1</td><td>Si el cuero no da para un largo, se puede cortar en diagonal o empalmar</td></tr>
     <tr><td>Tornillo Chicago</td><td>Ø 8–10 mm, poste 3–5 mm</td><td>1</td><td>${HW[cfg.hw].name}</td></tr>
-    <tr><td>Cuero</td><td>≈ ${fmt(area,3)} m² neto</td><td></td><td>Comprar ≈ ${fmt(area*1.4,2)} m² (o un retazo de ${fmt(Math.ceil(L+4),0)} × ${fmt(Math.ceil(Hc+D+6),0)} cm) para la prueba y las fallas del cuero</td></tr></table>`;
+    <tr><td>Cuero</td><td>≈ ${fmt(area,3)} m² neto</td><td></td><td>Comprar ≈ ${fmt(area*1.4,2)} m² (o un retazo de ${fmt(Math.ceil(L+4),0)} × ${fmt(Math.ceil(Hc+(m.both?0:D)+6),0)} cm) para la prueba y las fallas del cuero</td></tr></table>`;
 }
 
 /* ============================================================
@@ -902,11 +1046,13 @@ function renderPrompts(m){
   const techEn={estampado:'blind-debossed (darker, pressed into the leather)', laser:'laser-engraved (dark burnt brown)', dorado:'hot-foil stamped in gold'}[cfg.tech];
   const decoEn={texto:`the text "${cfg.decoText}" in a ${({serif:'classic serif',cursiva:'script',moderna:'spaced geometric sans-serif',maquina:'typewriter'})[cfg.font]} typeface`,
     monograma:`a circular monogram with the initials "${initials(cfg.decoText||'A')}"`, marco:`a thin decorative rectangular frame with the text "${cfg.decoText}"`,
-    hoja:'a simple line-art leaf', montana:'a minimalist line-art mountain range with a sun', brujula:'a compass rose', pino:'a minimalist pine tree', luna:'a crescent moon with small stars', pluma:'a quill feather'}[cfg.deco];
-  const posEn={solapa:'on the outer wrap flap', tapa:'on the front cover near the spine', lomo:'running vertically along the spine', contratapa:'centered on the back cover'}[cfg.decoPos];
+    hoja:'a simple line-art leaf', montana:'a minimalist line-art mountain range with a sun', brujula:'a compass rose', pino:'a minimalist pine tree', luna:'a crescent moon with small stars', pluma:'a quill feather',
+    lunagato:'a black cat silhouette seen from behind, sitting on a crescent moon decorated with a mandala-style ornamental pattern and flowers',
+    gato:'a minimalist line-art silhouette of a sitting calico cat, its black patches shown as solid fill and its orange patches as fine hatching, the rest left as plain outline'}[cfg.deco];
+  const posEn={solapa:'on the outer wrap flap', tapa:'on the front cover near the spine', tapacentro:'centered on the front cover', lomo:'running vertically along the spine', contratapa:'centered on the back cover'}[m.decoS.pos];
   const deco = cfg.deco==='ninguna' ? 'No decoration, plain leather.' : `Decoration: ${decoEn}, about ${fmt(cfg.decoSize,1).replace(',','.')} cm wide, ${techEn}, ${posEn}.`;
   const book = `${fmt(m.W).replace(',','.')} x ${fmt(m.H).replace(',','.')} cm ${cfg.hard?'hardcover':'paperback'} book, ${fmt(m.T).replace(',','.')} cm thick`;
-  const base = `handmade leather book cover (book wrap) made from ${lc} oiled pull-up "crazy horse" leather, about 1.5 mm thick, unlined, raw lightly sanded edges, natural waxy mottling that turns lighter where the leather bends and creases. It wraps a ${book}; the cover is ${fmt(m.Hc).replace(',','.')} cm tall, so about 1 cm of leather shows above and below the book. The back cover continues into a short flap that wraps around the fore-edge and covers about ${Math.round(m.cover)} cm of the front cover; the flap end is ${tipEn}. ${cfg.strapOn?`A ${fmt(cfg.strapW).replace(',','.')} cm wide leather strap, attached near the flap tip with a single small ${hw} Chicago screw, wraps around the book ${m.turns?Math.max(1,Math.round(m.turns)):1} time(s) and is tucked under itself, the tail hanging loosely.`:''} Inside, 10 cm deep pockets hold the book covers, stitched only along the top and bottom edges with ${th} thread, 4 mm stitch length. ${deco}`;
+  const base = `handmade leather book cover (book wrap) made from ${lc} oiled pull-up "crazy horse" leather, about 1.5 mm thick, unlined, raw lightly sanded edges, natural waxy mottling that turns lighter where the leather bends and creases. It wraps a ${book}; the cover is ${fmt(m.Hc).replace(',','.')} cm tall, so about 1 cm of leather shows above and below the book. ${m.both ? 'It is a simple slim sleeve with no outer flap: both ends of the leather fold inward to form pockets that hold the front and back covers.' : `The back cover continues into a short flap that wraps around the fore-edge and covers about ${Math.round(m.cover)} cm of the front cover; the flap end is ${tipEn}.`} ${cfg.strapOn?`A ${fmt(cfg.strapW).replace(',','.')} cm wide leather strap, attached ${m.both?'to the front cover near the spine':'near the flap tip'} with a single small ${hw} Chicago screw, wraps around the book ${m.turns?Math.max(1,Math.round(m.turns)):1} time(s) and is tucked under itself, the tail hanging loosely.`:''} Inside, 10 cm deep pockets hold the book covers, stitched only along the top and bottom edges with ${th} thread, 4 mm stitch length. ${deco}`;
   const prompts=[
     ['Vista principal (como tu foto)', `Product photograph of a ${base} Closed, lying on a whitewashed wooden plank table, three-quarter view from above, soft natural window light, gentle shadows, photorealistic, 50 mm lens, shallow depth of field.`],
     ['Abierto, mostrando el interior', `Product photograph of an opened ${base} The book lies open flat showing the inside: the suede-like flesh side of the leather, the deep pockets holding the book's covers and the stitching at the top and bottom of each pocket. Top-down view on a whitewashed wooden table, soft daylight, photorealistic.`],

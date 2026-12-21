@@ -64,6 +64,24 @@
   .promptbox{background:#fff;border:1px solid var(--line);border-radius:8px;padding:12px 14px;margin:10px 0 18px;white-space:pre-wrap;font:13px/1.5 ui-monospace,Menlo,monospace}
   .pbtn{background:var(--accent);color:#fff;border:0;border-radius:6px;padding:6px 12px;cursor:pointer;font:inherit;font-size:13px}
   .chk{display:flex;align-items:center;gap:8px;margin:6px 0}
+  .modelbar button.addnest{margin-left:auto;border-style:dashed;border-color:var(--accent);color:var(--accent)}
+  .modelbar button.addnest.flash{background:var(--ok);border-color:var(--ok);border-style:solid;color:#fff}
+  .modelbar button.addnest.flash small{color:#e4f0e1}
+  #nest{overflow:auto;background:var(--panel)}
+  .nestctl{display:flex;flex-wrap:wrap;gap:10px 20px;align-items:center;background:#fff;border:1px solid var(--line);border-radius:8px;padding:10px 14px;margin-bottom:12px;font-size:13px}
+  .nestctl label{display:flex;align-items:center;gap:6px}
+  .nestctl input[type=number]{width:64px;padding:4px 6px;border:1px solid var(--line);border-radius:6px;font:inherit;font-size:13px;text-align:right}
+  .nestctl .m2{color:var(--muted)}
+  .nsum{padding:10px 14px;border-radius:8px;margin-bottom:12px;font-size:13.5px}
+  .nsum.ok{background:#e8f0e4;border:1px solid #c6d8bf}
+  .nsum.bad{background:#f7e4de;border:1px solid #e6c1b6}
+  .nsum.empty{background:#fff;border:1px dashed var(--line);color:var(--muted)}
+  .nsum b.big{font-size:15px}
+  .nsum ul{margin:4px 0 0;padding-left:18px}
+  #nestSvg svg{width:100%;height:auto;max-height:78vh;background:#fff;border:1px solid var(--line);border-radius:8px}
+  table.cut input[type=number]{width:52px;padding:3px 5px;border:1px solid var(--line);border-radius:6px;font:inherit;font-size:13px;text-align:right}
+  .dot{display:inline-block;width:12px;height:12px;border-radius:3px;vertical-align:-1px;margin-right:6px;border:1px solid rgba(0,0,0,.25)}
+  .lnk{background:none;border:0;color:var(--accent);cursor:pointer;font:inherit;font-size:12.5px;padding:0 6px 0 0;text-decoration:underline}
   @media print{
     .app{display:block} aside,nav,.noprint{display:none!important}
     .tab{display:none!important} #plan{display:block!important;overflow:visible}
@@ -91,6 +109,7 @@
     <nav>
       <button data-tab="view3d" class="on">Modelo 3D</button>
       <button data-tab="plan">Plano técnico</button>
+      <button data-tab="nest">Plancha de cuero</button>
       <button data-tab="prompt">Prompts para IA</button>
     </nav>
     <section class="tab on" id="view3d">
@@ -108,6 +127,14 @@
       <div id="planSvg"></div>
       <div id="cutlist"></div>
       <p class="noprint" style="margin-top:16px"><button class="pbtn" onclick="window.print()">Imprimir el plano (no es a escala)</button></p>
+    </div></section>
+    <section class="tab" id="nest"><div class="pad">
+      <h2>Plancha de cuero</h2>
+      <p class="lead">Armá la lista de fundas con el botón <b>＋ Agregar a la plancha</b> (arriba, junto a los modelos): cada una guarda el modelo y las medidas que tiene el panel en ese momento. Acá se acomodan todas las piezas de cuero sobre la plancha para ver si entran y cuánto cuero hace falta.</p>
+      <div class="nestctl" id="nestCtl"></div>
+      <div id="nestSummary"></div>
+      <div id="nestSvg"></div>
+      <div id="nestList"></div>
     </div></section>
     <section class="tab" id="prompt"><div class="pad">
       <h2>Prompts para generar imágenes</h2>
@@ -491,6 +518,20 @@ function computeModel(){
   m.decoS=decoCenter(m);
   return m;
 }
+
+/* Piezas de cuero que se cortan para una funda (los elásticos y cordones se compran, no cuentan).
+   poly: contorno en cm, origen arriba a la izquierda, y hacia abajo (como se dibuja). */
+function leatherPieces(m){
+  const P=[], rect=(w,h)=>[[0,0],[w,0],[w,h],[0,h]];
+  let s0=Infinity, s1=-Infinity, y0=Infinity, y1=-Infinity;
+  for(const [s,y] of m.outline){ s0=Math.min(s0,s); s1=Math.max(s1,s); y0=Math.min(y0,y); y1=Math.max(y1,y); }
+  P.push({key:'A', name:'Principal', poly:m.outline.map(([s,y])=>[s-s0, y1-y]), w:s1-s0, h:y1-y0, area:m.areaA});
+  if(!m.both) P.push({key:'B', name:'Bolsillo trasero', poly:rect(m.D,m.Hc), w:m.D, h:m.Hc, area:m.D*m.Hc});
+  if(CL()==='retazo') P.push({key:m.both?'B':'C', name:'Tira', poly:rect(cfg.strapLen,cfg.strapW), w:cfg.strapLen, h:cfg.strapW, area:cfg.strapLen*cfg.strapW});
+  if(m.tongue && !hasScrew()){ const lw=2*m.tabR+3; P.push({key:'C', name:'Presilla', poly:rect(lw,1.2), w:lw, h:1.2, area:lw*1.2}); }
+  return P;
+}
+const netArea=(m)=>leatherPieces(m).reduce((a,p)=>a+p.area,0)/10000;   // m²
 
 // centro de la decoración en coordenadas del molde (s). decoX>0 = hacia la derecha mirando la pieza de frente.
 function decoCenter(m){
@@ -1107,7 +1148,7 @@ function renderInfo(m){
   if((!m.both || m.top) && m.cover<3) W.push(m.tongue?'La lengüeta casi no llega al frente.':m.top?'La solapa superior casi no baja sobre el frente.':'La solapa exterior casi no llega al frente.');
   if(m.screwInPocket && hasScrew()) W.push('No queda franja libre entre la solapa int. y el lomo: el tornillo atraviesa la solapa delantera.');
   if(m.turns!=null && m.turns<1) W.push('La tira no alcanza para dar una vuelta completa.');
-  const area=(m.areaA + (m.both?0:m.D*m.Hc) + (CL()==='retazo'?cfg.strapLen*cfg.strapW:0) + (m.tongue&&!hasScrew()?(2*m.tabR+3)*1.2:0))/10000;
+  const area=netArea(m);
   const infoEl=document.getElementById('info');
   infoEl.innerHTML = `<h3 title="Clic para plegar/desplegar" style="cursor:pointer">▾ ${MODELS[m.model].name} · libro ${fmt(m.W)} × ${fmt(m.H)} × ${fmt(m.T)} en funda de ${fmt(m.Hc)} cm</h3>
     <ul>${items.map(s=>`<li>${s}</li>`).join('')}</ul>
@@ -1246,7 +1287,7 @@ function renderPlan(m){
   notes.forEach((n,i)=>{ o+=`<text class="t" x="${cx0}" y="${cy+5+i*1.1}">• ${n}</text>`; });
   o+='</svg>';
   document.getElementById('planSvg').innerHTML=o;
-  const area=(m.areaA + (m.both?0:D*Hc) + (CL()==='retazo'?cfg.strapLen*cfg.strapW:0) + (m.tongue&&!hasScrew()?(2*m.tabR+3)*1.2:0))/10000;
+  const area=netArea(m);
   document.getElementById('cutlist').innerHTML=`<table class="cut"><tr><th>Pieza</th><th>Medida</th><th>Cant.</th><th>Notas</th></tr>
     ${m.both
       ? `<tr><td>A · Principal</td><td>${fmt(L)} × ${fmt(m.pieceH)} cm</td><td>1</td><td>Las dos puntas (${fmt(D)} cm) se doblan hacia adentro y se cosen arriba y abajo${m.top?' · incluye la solapa superior (sobre)':''}</td></tr>`
@@ -1296,6 +1337,198 @@ function renderPrompts(m){
 }
 
 /* ============================================================
+   PLANCHA DE CUERO: varias fundas acomodadas sobre una plancha
+   ============================================================ */
+const NKEY='cubrelibros-plancha';
+const nest=Object.assign({W:100, L:100, gap:0.5, edge:1, rot:true, items:[]}, JSON.parse(localStorage.getItem(NKEY)||'{}'));
+const saveNest=()=>localStorage.setItem(NKEY, JSON.stringify(nest));
+const NCOLORS=['#d39a6a','#8fae78','#7d9fc2','#c78590','#ae9bd0','#d2b25c','#6fb3ae','#bf9370'];
+const ncol=(i)=>NCOLORS[i%NCOLORS.length];
+
+// corre el modelo con la configuración guardada de un ítem, sin tocar el panel
+function withCfg(c, fn){ const keep=cfg; cfg=Object.assign({}, DEF, c); try{ return fn(computeModel()); } finally{ cfg=keep; } }
+function itemLabel(c){
+  c=Object.assign({}, DEF, c);
+  return `${MODELS[c.model].name} · funda ${fmt(c.Hc)} × ${fmt(c.Pw)} · lomo ${fmt(c.S)} · solapas ${fmt(c.D)}`;
+}
+function itemSub(c){
+  c=Object.assign({}, DEF, c);
+  const M=MODELS[c.model];
+  const cl = M.own ? (c.hw==='ninguno' ? (M.tongue?'presilla':'sin botón') : 'botón Chicago')
+    : c.closure==='retazo' ? `tira ${fmt(c.strapLen,0)} × ${fmt(c.strapW)}` : CLOSURES[c.closure].toLowerCase();
+  return `${M.sub} · ${cl} · ${LEATHERS[c.leather].name.toLowerCase()}`;
+}
+
+/* MaxRects con regla "lo más arriba y a la izquierda": las piezas se juntan arriba
+   y lo que sobra de la plancha queda en un solo pedazo abajo. */
+function packSheets(W, H, rects, allowRot){
+  const sheets=[], unfit=[], E=1e-9;
+  const opts=(r)=>allowRot && Math.abs(r.w-r.h)>E ? [false,true] : [false];
+  function best(sh, r){
+    let b=null;
+    for(const f of sh.free) for(const rot of opts(r)){
+      const w=rot?r.h:r.w, h=rot?r.w:r.h;
+      if(w>f.w+E || h>f.h+E) continue;
+      const sc=[f.y+h, f.x];
+      if(!b || sc[0]<b.sc[0]-E || (Math.abs(sc[0]-b.sc[0])<=E && sc[1]<b.sc[1])) b={x:f.x, y:f.y, w, h, rot, sc};
+    }
+    return b;
+  }
+  function place(sh, r, b){
+    sh.placed.push({r, x:b.x, y:b.y, w:b.w, h:b.h, rot:b.rot});
+    const out=[];
+    for(const f of sh.free){
+      if(b.x>=f.x+f.w-E || b.x+b.w<=f.x+E || b.y>=f.y+f.h-E || b.y+b.h<=f.y+E){ out.push(f); continue; }
+      if(b.x>f.x+E) out.push({x:f.x, y:f.y, w:b.x-f.x, h:f.h});
+      if(b.x+b.w<f.x+f.w-E) out.push({x:b.x+b.w, y:f.y, w:f.x+f.w-b.x-b.w, h:f.h});
+      if(b.y>f.y+E) out.push({x:f.x, y:f.y, w:f.w, h:b.y-f.y});
+      if(b.y+b.h<f.y+f.h-E) out.push({x:f.x, y:b.y+b.h, w:f.w, h:f.y+f.h-b.y-b.h});
+    }
+    const inside=(a,c)=>a.x>=c.x-E && a.y>=c.y-E && a.x+a.w<=c.x+c.w+E && a.y+a.h<=c.y+c.h+E;
+    sh.free=out.filter((a,i)=>!out.some((c,j)=>j!==i && inside(a,c) && (!inside(c,a) || j<i)));
+  }
+  const empty=()=>({free:[{x:0, y:0, w:W, h:H}], placed:[]});
+  for(const r of rects){
+    if(!best(empty(), r)){ unfit.push(r); continue; }
+    let sh=sheets.find(s=>best(s,r));
+    if(!sh){ sh=empty(); sheets.push(sh); }
+    place(sh, r, best(sh, r));
+  }
+  return {sheets, unfit};
+}
+// prueba varios órdenes y se queda con el que usa menos planchas y menos largo
+function packAll(pieces, W, H){
+  const g=nest.gap, e=nest.edge;
+  const rects=pieces.map(p=>({p, w:p.w+g, h:p.h+g}));
+  const orders=[(a,b)=>b.w*b.h-a.w*a.h, (a,b)=>Math.max(b.w,b.h)-Math.max(a.w,a.h), (a,b)=>b.h-a.h, (a,b)=>b.w-a.w];
+  let best=null;
+  for(const o of orders){
+    const r=packSheets(W-2*e+g, H-2*e+g, rects.slice().sort(o), nest.rot);
+    const last=r.sheets[r.sheets.length-1];
+    r.used = last ? e+Math.max(...last.placed.map(q=>q.y+q.h))-g : 0;   // largo usado de la última plancha
+    if(!best || r.sheets.length<best.sheets.length || (r.sheets.length===best.sheets.length && r.used<best.used)) best=r;
+  }
+  return best;
+}
+
+function nestData(){
+  const pieces=[], info=[];
+  nest.items.forEach((it,i)=>{
+    const ps=withCfg(it.cfg, m=>leatherPieces(m));
+    info.push({ps, net:ps.reduce((a,p)=>a+p.area,0)/10000});
+    for(let q=0;q<it.qty;q++) for(const p of ps) pieces.push({...p, item:i});
+  });
+  return {pieces, info};
+}
+
+const nestCtl=document.getElementById('nestCtl');
+nestCtl.innerHTML=`
+  <label>Plancha: ancho <input type="number" data-n="W" min="10" max="400" step="1"> cm</label>
+  <label>× largo <input type="number" data-n="L" min="10" max="400" step="1"> cm</label>
+  <span class="m2" id="nestM2"></span>
+  <label>Separación entre piezas <input type="number" data-n="gap" min="0" max="3" step="0.1"> cm</label>
+  <label title="Los bordes de la plancha suelen venir marcados o irregulares">Borde que no se usa <input type="number" data-n="edge" min="0" max="10" step="0.5"> cm</label>
+  <label title="Girar 90°. Si querés que todas las piezas sigan el mismo sentido del cuero, destildalo."><input type="checkbox" data-n="rot"> Se pueden girar las piezas</label>`;
+nestCtl.querySelectorAll('[data-n]').forEach(inp=>{
+  const k=inp.dataset.n;
+  if(inp.type==='checkbox'){ inp.checked=nest[k]; inp.onchange=()=>{ nest[k]=inp.checked; saveNest(); renderNest(); }; }
+  else { inp.value=nest[k]; inp.oninput=()=>{ const v=parseFloat(inp.value); if(!(v>=+inp.min && v<=+inp.max)) return; nest[k]=v; saveNest(); renderNest(); }; }
+});
+
+function renderNest(){
+  const nTot=nest.items.reduce((a,it)=>a+it.qty,0);
+  document.querySelector('nav button[data-tab="nest"]').textContent = nTot ? `Plancha de cuero (${nTot})` : 'Plancha de cuero';
+  document.getElementById('nestM2').textContent=`= ${fmt(nest.W*nest.L/10000,2)} m²`;
+  const sumEl=document.getElementById('nestSummary'), svgEl=document.getElementById('nestSvg'), listEl=document.getElementById('nestList');
+  if(!nest.items.length){
+    sumEl.innerHTML=`<div class="nsum empty">Todavía no agregaste ninguna funda. Elegí un modelo, ajustá las medidas en el panel y tocá <b>＋ Agregar a la plancha</b>. Repetilo con cada modelo que quieras hacer.</div>`;
+    svgEl.innerHTML=''; listEl.innerHTML=''; return;
+  }
+  const {pieces, info}=nestData();
+  const W=nest.W, L=nest.L, e=nest.edge;
+  const res=packAll(pieces, W, L);
+  const tall=packAll(pieces, W, 100000);          // misma plancha pero sin límite de largo
+  const minL=tall.sheets.length ? Math.ceil(tall.used+e) : 0;
+  const net=info.reduce((a,x,i)=>a+x.net*nest.items[i].qty,0);
+  const ns=res.sheets.length, plA=W*L/10000;
+
+  // ----- resumen -----
+  const unfitMsg=res.unfit.map(r=>{ const p=r.p;
+    return `${p.name} de ${fmt(p.w)} × ${fmt(p.h)} cm (#${p.item+1}) no entra en la plancha${nest.rot?' ni girada':''}${p.name==='Tira'?' — se puede cortar en dos y empalmar':''}.`; });
+  const uniq=[...new Set(unfitMsg)];
+  let s;
+  if(!res.unfit.length && ns===1){
+    s=`<div class="nsum ok"><b class="big">✓ Entra todo en una plancha de ${fmt(W,0)} × ${fmt(L,0)} cm (${fmt(plA,2)} m²).</b>
+      <ul><li>${nTot} funda${nTot>1?'s':''} · ${pieces.length} piezas · cuero neto <b>${fmt(net,3)} m²</b> (aprovechás el ${fmt(100*net/plA,0)} % de la plancha).</li>
+      <li>Usás los primeros <b>${fmt(res.used,0)} cm</b> de largo; te sobra un pedazo de ≈ ${fmt(W,0)} × ${fmt(Math.max(0,L-res.used-e),0)} cm.</li>
+      <li>Con ${fmt(W,0)} cm de ancho, el largo mínimo para que entre todo es <b>${fmt(minL,0)} cm</b> (${fmt(W*minL/10000,2)} m²). Conviene comprar un poco más por las fallas del cuero.</li></ul></div>`;
+  } else {
+    s=`<div class="nsum bad"><b class="big">✗ No entra todo en una plancha de ${fmt(W,0)} × ${fmt(L,0)} cm.</b><ul>`
+      + (ns>1 ? `<li>Hacen falta <b>${ns} planchas</b> de ese tamaño (${fmt(ns*plA,2)} m²).</li>` : '')
+      + uniq.map(t=>`<li>${t}</li>`).join('')
+      + (tall.unfit.length ? '' : `<li>Con ${fmt(W,0)} cm de ancho, para que entre todo junto la plancha tiene que medir al menos <b>${fmt(minL,0)} cm</b> de largo (${fmt(W*minL/10000,2)} m²).</li>`)
+      + `<li>${nTot} funda${nTot>1?'s':''} · ${pieces.length} piezas · cuero neto <b>${fmt(net,3)} m²</b>.</li></ul></div>`;
+  }
+  sumEl.innerHTML=s;
+
+  // ----- dibujo -----
+  const sep=8, top=4, VW=ns*W+Math.max(0,ns-1)*sep+4, VH=L+top+3;
+  let o=`<svg xmlns="http://www.w3.org/2000/svg" viewBox="-2 0 ${Math.max(VW,W+4)} ${VH}" font-family="Helvetica,Arial,sans-serif">`;
+  res.sheets.forEach((sh,k)=>{
+    const ox=k*(W+sep), oy=top;
+    o+=`<text x="${ox}" y="${top-1.2}" font-size="1.8" fill="#8a4a24" font-weight="700">${ns>1?`Plancha ${k+1} · `:''}${fmt(W,0)} × ${fmt(L,0)} cm</text>`;
+    o+=`<rect x="${ox}" y="${oy}" width="${W}" height="${L}" fill="${LEATHERS[cfg.leather].hex}" fill-opacity=".14" stroke="#6c4224" stroke-width=".25" rx=".6"/>`;
+    if(e>0) o+=`<rect x="${ox+e}" y="${oy+e}" width="${W-2*e}" height="${L-2*e}" fill="none" stroke="#9b8f84" stroke-width=".12" stroke-dasharray=".8 .6"/>`;
+    for(const q of sh.placed){
+      const p=q.r.p, x0=ox+e+q.x, y0=oy+e+q.y;
+      const pts=p.poly.map(([px,py])=>q.rot ? [x0+(p.h-py), y0+px] : [x0+px, y0+py]);
+      const w=q.rot?p.h:p.w, h=q.rot?p.w:p.h;
+      o+=`<polygon points="${pts.map(v=>v.map(n=>n.toFixed(2)).join(',')).join(' ')}" fill="${ncol(p.item)}" fill-opacity=".85" stroke="#2b2520" stroke-width=".14" stroke-linejoin="round"><title>#${p.item+1} ${MODELS[Object.assign({},DEF,nest.items[p.item].cfg).model].name} · ${p.key} ${p.name} · ${fmt(p.w)} × ${fmt(p.h)} cm${q.rot?' (girada)':''}</title></polygon>`;
+      const vert=h>w*1.4, long=Math.max(w,h), short=Math.min(w,h), fs=Math.min(2.4, short*0.7, long/5);
+      if(fs>=0.5){
+        const cx=x0+w/2, cy=y0+h/2;
+        o+=`<text x="${cx}" y="${cy}" font-size="${fs}" fill="#2b2520" font-weight="700" text-anchor="middle" dominant-baseline="central"${vert?` transform="rotate(-90 ${cx} ${cy})"`:''} pointer-events="none">#${p.item+1}·${p.key}</text>`;
+      }
+    }
+    if(k===ns-1 && ns===1 && res.used<L-e-1){
+      o+=`<line x1="${ox}" x2="${ox+W}" y1="${oy+res.used}" y2="${oy+res.used}" stroke="#3f6b3a" stroke-width=".18" stroke-dasharray="1 .6"/>
+        <text x="${ox+W/2}" y="${oy+(res.used+L)/2}" font-size="1.7" fill="#3f6b3a" text-anchor="middle" dominant-baseline="central">sobra ≈ ${fmt(W,0)} × ${fmt(Math.max(0,L-res.used-e),0)} cm</text>`;
+    }
+  });
+  o+='</svg>';
+  svgEl.innerHTML=o;
+
+  // ----- lista -----
+  listEl.innerHTML=`<table class="cut"><tr><th>#</th><th>Funda</th><th>Piezas de cuero</th><th>Cuero neto c/u</th><th>Cant.</th><th></th></tr>
+    ${nest.items.map((it,i)=>`<tr><td><span class="dot" style="background:${ncol(i)}"></span>${i+1}</td>
+      <td><b>${itemLabel(it.cfg)}</b><br><span style="color:var(--muted);font-size:12px">${itemSub(it.cfg)}</span></td>
+      <td>${info[i].ps.map(p=>`${p.key} · ${p.name} ${fmt(p.w)} × ${fmt(p.h)}`).join('<br>')}</td>
+      <td>${fmt(info[i].net,3)} m²</td>
+      <td><input type="number" min="1" max="50" step="1" value="${it.qty}" data-qty="${i}"></td>
+      <td><button class="lnk" data-load="${i}">Ver en el panel</button><button class="lnk" data-del="${i}">Quitar</button></td></tr>`).join('')}
+    <tr><td></td><td><b>Total</b></td><td>${pieces.length} piezas</td><td><b>${fmt(net,3)} m²</b></td><td>${nTot}</td><td><button class="lnk" data-clear>Vaciar la lista</button></td></tr></table>`;
+  listEl.querySelectorAll('[data-qty]').forEach(inp=>inp.onchange=()=>{ const v=Math.round(+inp.value); if(v>=1){ nest.items[+inp.dataset.qty].qty=Math.min(50,v); saveNest(); renderNest(); } });
+  listEl.querySelectorAll('[data-del]').forEach(b=>b.onclick=()=>{ nest.items.splice(+b.dataset.del,1); saveNest(); renderNest(); });
+  listEl.querySelector('[data-clear]').onclick=()=>{ if(confirm('¿Vaciar la lista de fundas de la plancha?')){ nest.items=[]; saveNest(); renderNest(); } };
+  listEl.querySelectorAll('[data-load]').forEach(b=>b.onclick=()=>{
+    cfg=Object.assign({}, DEF, nest.items[+b.dataset.load].cfg, {view:cfg.view}); lastView=null;
+    localStorage.setItem(KEY, JSON.stringify(cfg)); refreshUI(); scheduleRebuild();
+    document.querySelector('nav button[data-tab="view3d"]').click();
+  });
+}
+
+const addBtn=document.createElement('button');
+addBtn.className='addnest';
+addBtn.innerHTML='<b>＋ Agregar a la plancha</b><small>suma este modelo con estas medidas</small>';
+addBtn.onclick=()=>{
+  const c={...cfg}; delete c.view;
+  nest.items.push({cfg:c, qty:1}); saveNest(); renderNest();
+  addBtn.classList.add('flash'); addBtn.innerHTML=`<b>✓ Agregado como #${nest.items.length}</b><small>mirá la pestaña Plancha de cuero</small>`;
+  clearTimeout(addBtn._t); addBtn._t=setTimeout(()=>{ addBtn.classList.remove('flash'); addBtn.innerHTML='<b>＋ Agregar a la plancha</b><small>suma este modelo con estas medidas</small>'; }, 1600);
+};
+modelbar.appendChild(addBtn);
+
+/* ============================================================
    LOOP
    ============================================================ */
 let pending=false;
@@ -1308,7 +1541,7 @@ function rebuild(){
 function onResize(){ const w=host.clientWidth, h=host.clientHeight; if(!w||!h) return; renderer.setSize(w,h,false); renderer.domElement.style.width=w+'px'; renderer.domElement.style.height=h+'px'; camera.aspect=w/h; camera.updateProjectionMatrix(); }
 addEventListener('resize', onResize);
 document.getElementById('info').addEventListener('click',e=>{ if(e.target.closest('h3')) e.currentTarget.classList.toggle('min'); });
-buildControls(); refreshUI(); onResize(); rebuild();
+buildControls(); refreshUI(); onResize(); rebuild(); renderNest();
 renderer.setAnimationLoop(()=>{ controls.update(); renderer.render(scene,camera); });
 </script>
 </body>

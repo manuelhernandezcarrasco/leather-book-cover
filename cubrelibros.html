@@ -187,7 +187,7 @@ import { RoomEnvironment } from 'three/addons/environments/RoomEnvironment.js';
 const DEF = {
   model:'m1',
   preset:'prom', bookH:23, bookW:15, bookT:3, hard:true, bookColor:'#6d2a2a',
-  Hc:25, Pw:15.5, S:3.5, D:10, F:9, tip:'diagonal', tipDrop:5, tabW:5, topTip:'punta',
+  Hc:25, Pw:15.5, S:3.5, D:10, F:9, tip:'diagonal2', tipDrop:5, tabW:5, topTip:'punta',
   closure:'retazo', strapLen:90, strapW:1, cordD:0.3, elastic:'negro', strapY:0, hw:'laton',
   leather:'tabaco', thread:'tono',
   deco:'ninguna', decoText:'EX LIBRIS', font:'serif', tech:'estampado', decoSize:4, decoPos:'solapa', decoY:5.5, decoX:0,
@@ -204,6 +204,11 @@ const MODELS = {
 const saved=JSON.parse(localStorage.getItem(KEY)||'{}');
 if(saved.strapOn===false && !saved.closure) saved.closure='ninguno';
 delete saved.strapOn;
+/* Migración única: el modelo 1 pasó a cortarse con la diagonal hacia abajo.
+   Se pasa lo guardado (panel y plancha) a 'diagonal2' una sola vez; después
+   el selector manda y se puede volver a elegir la diagonal hacia arriba. */
+const TIPFLIP='cubrelibros-tip-abajo', needTipFlip=!localStorage.getItem(TIPFLIP);
+if(needTipFlip && saved.tip==='diagonal') saved.tip='diagonal2';
 let cfg = Object.assign({}, DEF, saved);
 if(!MODELS[cfg.model]) cfg.model='m1';
 
@@ -253,7 +258,7 @@ const CL = ()=>OWN() ? 'ninguno' : cfg.closure;
 const hasBand = ()=>CL()!=='ninguno';
 const hasScrew = ()=>(OWN() || CL()==='retazo' || CL()==='cordon') && cfg.hw!=='ninguno';
 const bandT = ()=>CL()==='cordon' ? cfg.cordD : CL()==='elastico' ? 0.12 : TH;
-const TIPS = {diagonal:'Diagonal (como la foto)', recta:'Recta', punta:'En punta (sobre)', redondeada:'Esquinas redondeadas'};
+const TIPS = {diagonal2:'Diagonal hacia abajo (punta abajo)', diagonal:'Diagonal hacia arriba (como la foto)', recta:'Recta', punta:'En punta (sobre)', redondeada:'Esquinas redondeadas'};
 const DECOS = {ninguna:'Sin decoración', texto:'Texto', monograma:'Monograma en círculo', marco:'Marco + texto',
   hoja:'Hoja', montana:'Montañas y sol', brujula:'Rosa de los vientos (original)', brujula2:'Rosa de los vientos (N·S·E·W líneas)', brujula3:'Rosa de los vientos (náutica facetada)', pino:'Pino', luna:'Luna y estrellas', pluma:'Pluma', gato:'Gato calicó', lunagato:'Gato en la luna', gaviotas:'Cuatro gaviotas'};
 const FONTS = {serif:'Serif clásica', cursiva:'Cursiva', moderna:'Moderna (palo seco)', maquina:'Máquina de escribir'};
@@ -474,7 +479,8 @@ function computeModel(){
   const drop=cfg.tipDrop, Hc=m.Hc;
   const tipFn=(tip)=>(y)=>{
     switch(tip){
-      case 'diagonal': return drop*(y/Hc);
+      case 'diagonal': return drop*(y/Hc);        // la solapa se alarga hacia arriba
+      case 'diagonal2': return -drop*(y/Hc);      // invertida: se alarga hacia abajo
       case 'punta': return -drop*Math.abs(y)/(Hc/2);
       case 'redondeada': { const r=Math.min(Math.max(drop,0.01),Hc/2), ay=Math.abs(y), y0=Hc/2-r; return ay>y0 ? -(r-Math.sqrt(Math.max(0,r*r-(ay-y0)**2))) : 0; }
       default: return 0;
@@ -721,56 +727,150 @@ function drawCat(x){
   }
   x.beginPath(); x.moveTo(492,404); x.lineTo(532,404); x.lineTo(512,428); x.closePath(); x.fill();
 }
-/* Gato negro sentado en una luna creciente con ornamento tipo mandala y flores abajo a la izquierda. */
-function drawMoonCat(x){
-  x.save(); x.translate(512,512); x.scale(0.92,0.92); x.translate(-512,-512);
-  const O={x:470,y:540,r:440}, I={x:600,y:462,r:352};
-  const circ=(c,r=c.r)=>{ const p=new Path2D(); p.arc(c.x,c.y,r,0,2*PI); return p; };
-  const outsideI=new Path2D(); outsideI.rect(-10,-10,1044,1044); outsideI.arc(I.x,I.y,I.r,0,2*PI);
-  // contorno de la luna
-  x.lineWidth=20;
-  x.save(); x.clip(outsideI,'evenodd'); x.stroke(circ(O)); x.restore();
-  x.save(); x.clip(circ(O)); x.stroke(circ(I)); x.restore();
-  // ornamento dentro de la banda
-  x.save(); x.clip(circ(O)); x.clip(outsideI,'evenodd');
-  x.lineWidth=7; x.stroke(circ(O,O.r-34));
-  for(let a=0;a<2*PI;a+=PI/40){ x.beginPath(); x.arc(O.x+(O.r-17)*Math.cos(a), O.y+(O.r-17)*Math.sin(a), 6, 0, 2*PI); x.fill(); }
-  x.lineWidth=9;
+/* ============================================================
+   GATO EN LA LUNA — geometría 100 % vectorial
+   Se arma una sola vez y la usan igual el canvas (vista 3D y plano) y la
+   exportación SVG para láser: lo que se ve es exactamente lo que se corta.
+   Antes el dibujo usaba borrados (destination-out) y recortes de canvas, que
+   cortaban la línea de la luna contra el círculo blanco de adentro y además
+   obligaban a exportar la decoración como imagen (los programas de láser no
+   la veían). Ahora todo son trazos y rellenos recortados geométricamente.
+   ============================================================ */
+/* Muestrea un path SVG simple (M/L/C/Q/Z) y devuelve la polilínea. */
+function samplePath(d, n=20){
+  const t=d.match(/[MLCQZ]|-?\d*\.?\d+(?:e-?\d+)?/gi)||[];
+  const pts=[]; let i=0, cmd='', cur=[0,0], start=[0,0];
+  const num=()=>parseFloat(t[i++]);
+  const bez=(ps)=>{ for(let k=1;k<=n;k++){ const u=k/n; let q=ps.map(p=>p.slice());
+      while(q.length>1){ const r=[]; for(let j=0;j<q.length-1;j++) r.push([q[j][0]+(q[j+1][0]-q[j][0])*u, q[j][1]+(q[j+1][1]-q[j][1])*u]); q=r; }
+      pts.push(q[0]); } cur=ps[ps.length-1].slice(); };
+  while(i<t.length){
+    const tok=t[i];
+    if(/^[MLCQZ]$/i.test(tok)){ cmd=tok.toUpperCase(); i++; if(cmd==='Z'){ pts.push(start.slice()); cur=start.slice(); continue; } if(i>=t.length) break; }
+    if(cmd==='M'){ cur=[num(),num()]; start=cur.slice(); pts.push(cur.slice()); }
+    else if(cmd==='L'){ cur=[num(),num()]; pts.push(cur.slice()); }
+    else if(cmd==='Q'){ const c1=[num(),num()], p=[num(),num()]; bez([cur,c1,p]); }
+    else if(cmd==='C'){ const c1=[num(),num()], c2=[num(),num()], p=[num(),num()]; bez([cur,c1,c2,p]); }
+    else i++;
+  }
+  return pts;
+}
+const V={
+  arc:(c,r,a0,a1,step=0.012)=>{ const n=Math.max(2,Math.ceil(Math.abs(a1-a0)/step)), p=[];
+    for(let i=0;i<=n;i++){ const a=a0+(a1-a0)*i/n; p.push([c.x+r*Math.cos(a), c.y+r*Math.sin(a)]); } return p; },
+  seg:(p0,p1,n=20)=>{ const o=[]; for(let i=0;i<=n;i++) o.push([p0[0]+(p1[0]-p0[0])*i/n, p0[1]+(p1[1]-p0[1])*i/n]); return o; },
+  quad:(p0,p1,p2,n=18)=>{ const o=[]; for(let i=0;i<=n;i++){ const u=i/n, v=1-u;
+    o.push([v*v*p0[0]+2*v*u*p1[0]+u*u*p2[0], v*v*p0[1]+2*v*u*p1[1]+u*u*p2[1]]); } return o; },
+  d:(p,close)=>p.length ? 'M'+p.map(q=>q[0].toFixed(1)+' '+q[1].toFixed(1)).join(' L')+(close?' Z':'') : ''
+};
+function inPoly(p, poly){ let c=false;
+  for(let i=0,j=poly.length-1;i<poly.length;j=i++){ const a=poly[i], b=poly[j];
+    if((a[1]>p[1])!==(b[1]>p[1]) && p[0] < (b[0]-a[0])*(p[1]-a[1])/(b[1]-a[1])+a[0]) c=!c; }
+  return c; }
+function segDist(p,a,b){ const dx=b[0]-a[0], dy=b[1]-a[1], L=dx*dx+dy*dy;
+  let t=L ? ((p[0]-a[0])*dx+(p[1]-a[1])*dy)/L : 0; t=Math.max(0,Math.min(1,t));
+  return Math.hypot(p[0]-a[0]-t*dx, p[1]-a[1]-t*dy); }
+function nearPoly(p, poly, d){ for(let i=0;i<poly.length-1;i++) if(segDist(p,poly[i],poly[i+1])<d) return true; return false; }
+/* Corta una polilínea dejando sólo los tramos donde keep() es verdadero. */
+function clipRuns(pts, keep, closed){
+  const f=pts.map(keep);
+  if(f.every(Boolean)) return [closed ? pts.concat([pts[0]]) : pts];
+  const runs=[]; let cur=[];
+  for(let i=0;i<pts.length;i++){ if(f[i]) cur.push(pts[i]); else { if(cur.length>1) runs.push(cur); cur=[]; } }
+  if(cur.length>1) runs.push(cur);
+  if(closed && runs.length>1 && f[0] && f[f.length-1]) runs[runs.length-1]=runs[runs.length-1].concat(runs.shift());
+  return runs;
+}
+/* Intersección de dos círculos (se asume que se cortan). */
+function circleX(A,B){
+  const dx=B.x-A.x, dy=B.y-A.y, d=Math.hypot(dx,dy);
+  const a=(d*d+A.r*A.r-B.r*B.r)/(2*d), h=Math.sqrt(Math.max(0,A.r*A.r-a*a));
+  const bx=A.x+a*dx/d, by=A.y+a*dy/d, px=-dy/d, py=dx/d;
+  return [[bx+px*h, by+py*h],[bx-px*h, by-py*h]];
+}
+let _moonCat=null;
+function moonCatShapes(){
+  if(_moonCat) return _moonCat;
+  const O={x:470,y:540,r:440}, I={x:600,y:462,r:352}, sh=[];
+  const dc=(p,c)=>Math.hypot(p[0]-c.x,p[1]-c.y);
+  // --- flores, hojas y gato: van encima y despejan el fondo a su alrededor ---
+  const flowers=[{cx:225,cy:745,R:118,rot:0.3},{cx:345,cy:870,R:92,rot:-0.2}];
+  const leavesDef=[[150,690,150,-2.6],[150,830,115,2.75],[330,930,140,1.9],[250,610,120,-2.0]];
+  const rot=(cx,cy,a)=>{ const ca=Math.cos(a), sa=Math.sin(a); return ([x,y])=>[cx+x*ca-y*sa, cy+x*sa+y*ca]; };
+  const leafPoly=(cx,cy,L,a)=>{ const tr=rot(cx,cy,a);
+    return [...V.quad([0,0],[L/2,-L*0.36],[L,0]), ...V.quad([L,0],[L/2,L*0.36],[0,0]).slice(1)].map(tr); };
+  const leaves=leavesDef.map(l=>leafPoly(...l));
+  const catD='M622 806 C586 736 596 640 640 592 Q614 562 618 522 L612 446 L662 480 Q692 472 722 480 '+
+             'L772 446 L764 522 Q768 562 742 592 C786 640 796 736 760 806 Z';
+  const catPoly=samplePath(catD,22);
+  const masked=(p)=>{
+    for(const f of flowers) if(Math.hypot(p[0]-f.cx,p[1]-f.cy) < f.R*1.12+4) return true;
+    for(const lp of leaves) if(inPoly(p,lp) || nearPoly(p,lp,10)) return true;
+    return inPoly(p,catPoly) || nearPoly(p,catPoly,15);
+  };
+  const keepBand=(p)=>dc(p,O)<=O.r-14 && dc(p,I)>=I.r+14 && !masked(p);
+  const push=(runs,w)=>{ for(const r of runs) if(r.length>1) sh.push({type:'stroke', d:V.d(r), w}); };
+
+  // --- contorno de la luna: un solo trazo cerrado (arco exterior + arco interior),
+  //     así las puntas cierran en pico y el círculo de adentro ya no corta la línea ---
+  const X=circleX(O,I);
+  const aO=X.map(p=>Math.atan2(p[1]-O.y,p[0]-O.x)), aI=X.map(p=>Math.atan2(p[1]-I.y,p[0]-I.x));
+  const span=(c,r,a1,a2,other,want)=>{ let b=a2; while(b<a1) b+=2*PI;
+    const mid=(a1+b)/2, pm=[c.x+r*Math.cos(mid), c.y+r*Math.sin(mid)];
+    return (Math.hypot(pm[0]-other.x,pm[1]-other.y)<=other.r)===want ? [a1,b] : [a1,b-2*PI]; };
+  const [o1,o2]=span(O,O.r,aO[0],aO[1],I,false);   // por fuera del círculo interior
+  const [j1,j2]=span(I,I.r,aI[1],aI[0],O,true);    // de vuelta, por dentro de la luna
+  const moon=[...V.arc(O,O.r,o1,o2), ...V.arc(I,I.r,j1,j2)];
+  push(clipRuns(moon, p=>!masked(p), true), 20);
+
+  // --- ornamento dentro de la banda ---
+  push(clipRuns(V.arc(O,O.r-34,0,2*PI), keepBand, true), 7);
+  for(let a=0;a<2*PI;a+=PI/40){
+    const p=[O.x+(O.r-17)*Math.cos(a), O.y+(O.r-17)*Math.sin(a)];
+    if(keepBand(p)) sh.push({type:'dot', c:p, r:6});
+  }
   for(let k=0;k<20;k++){
     const a=k*2*PI/20, ca=Math.cos(a), sa=Math.sin(a), px=-sa, py=ca;
     const P=(r,o)=>[O.x+ca*r+px*o, O.y+sa*r+py*o];
-    // pétalo radial con nervadura
-    const [x0,y0]=P(150,0), [x1,y1]=P(400,0), [l1,l2]=P(280,-58), [r1,r2]=P(280,58);
-    x.beginPath(); x.moveTo(x0,y0); x.quadraticCurveTo(l1,l2,x1,y1); x.quadraticCurveTo(r1,r2,x0,y0); x.stroke();
-    const [m0,n0]=P(200,0), [m1,n1]=P(360,0); x.beginPath(); x.moveTo(m0,n0); x.lineTo(m1,n1); x.stroke();
-    // espiral entre pétalos
-    const b=a+PI/20, [sx,sy]=[O.x+Math.cos(b)*330, O.y+Math.sin(b)*330];
-    x.beginPath(); for(let t=0;t<3.6*PI;t+=0.2){ const rr=4+t*3.2; x.lineTo(sx+rr*Math.cos(t+b), sy+rr*Math.sin(t+b)); } x.stroke();
+    const A=P(150,0), B=P(400,0);
+    push(clipRuns([...V.quad(A,P(280,-58),B), ...V.quad(B,P(280,58),A).slice(1)], keepBand, true), 9); // pétalo
+    push(clipRuns(V.seg(P(200,0),P(360,0)), keepBand), 9);                                              // nervadura
+    const b=a+PI/20, sx=O.x+Math.cos(b)*330, sy=O.y+Math.sin(b)*330, sp=[];                             // espiral
+    for(let t=0;t<3.6*PI;t+=0.1){ const rr=4+t*3.2; sp.push([sx+rr*Math.cos(t+b), sy+rr*Math.sin(t+b)]); }
+    push(clipRuns(sp, keepBand), 9);
   }
-  x.restore();
-  // flores abajo a la izquierda (se limpia el fondo detrás)
-  const flower=(cx,cy,R,rot)=>{
-    x.save(); x.globalCompositeOperation='destination-out'; x.beginPath(); x.arc(cx,cy,R*1.12,0,2*PI); x.fill(); x.restore();
-    x.lineWidth=12;
-    for(let i=0;i<5;i++){ const a=rot+i*2*PI/5; x.save(); x.translate(cx+Math.cos(a)*R*0.52, cy+Math.sin(a)*R*0.52); x.rotate(a);
-      x.beginPath(); x.ellipse(0,0,R*0.5,R*0.36,0,0,2*PI); x.stroke(); x.restore(); }
-    x.beginPath(); x.arc(cx,cy,R*0.2,0,2*PI); x.fill();
-  };
-  const leaf=(cx,cy,L,a)=>{
-    x.save(); x.translate(cx,cy); x.rotate(a);
-    x.globalCompositeOperation='destination-out'; x.beginPath(); x.moveTo(0,0); x.quadraticCurveTo(L/2,-L*0.36,L,0); x.quadraticCurveTo(L/2,L*0.36,0,0); x.fill();
-    x.globalCompositeOperation='source-over'; x.lineWidth=11; x.stroke();
-    x.lineWidth=7; x.beginPath(); x.moveTo(L*0.1,0); x.lineTo(L*0.85,0); x.stroke(); x.restore();
-  };
-  leaf(150,690,150,-2.6); leaf(150,830,115,2.75); leaf(330,930,140,1.9); leaf(250,610,120,-2.0);
-  flower(225,745,118,0.3); flower(345,870,92,-0.2);
-  // gato de espaldas, sentado sobre el borde interior
-  const cat=new Path2D(`M622 806 C586 736 596 640 640 592 Q614 562 618 522 L612 446 L662 480 Q692 472 722 480
-    L772 446 L764 522 Q768 562 742 592 C786 640 796 736 760 806 Z`);
-  x.save(); x.globalCompositeOperation='destination-out'; x.lineWidth=26; x.stroke(cat); x.restore();
-  x.fill(cat);
-  x.lineWidth=26; x.beginPath(); x.moveTo(730,796); x.bezierCurveTo(760,870,690,900,700,950);
-  x.bezierCurveTo(708,995,770,995,776,960); x.stroke();
+  // --- hojas y flores abajo a la izquierda ---
+  leavesDef.forEach((l,n)=>{ const [cx,cy,L,a]=l, tr=rot(cx,cy,a);
+    sh.push({type:'stroke', d:V.d(leaves[n], true), w:11});
+    sh.push({type:'stroke', d:V.d(V.seg(tr([L*0.1,0]), tr([L*0.85,0]), 4)), w:7}); });
+  for(const f of flowers){
+    for(let i=0;i<5;i++){ const a=f.rot+i*2*PI/5, tr=rot(f.cx+Math.cos(a)*f.R*0.52, f.cy+Math.sin(a)*f.R*0.52, a), ell=[];
+      for(let t=0;t<=48;t++){ const u=t/48*2*PI; ell.push(tr([Math.cos(u)*f.R*0.5, Math.sin(u)*f.R*0.36])); }
+      sh.push({type:'stroke', d:V.d(ell,true), w:12}); }
+    sh.push({type:'dot', c:[f.cx,f.cy], r:f.R*0.2});
+  }
+  // --- gato de espaldas, sentado sobre el borde interior ---
+  sh.push({type:'fill', d:catD});
+  sh.push({type:'stroke', d:'M730 796 C760 870 690 900 700 950 C708 995 770 995 776 960', w:26});
+  return (_moonCat=sh);
+}
+const MOONCAT_TR='translate(512 512) scale(0.92) translate(-512 -512)';
+function drawShapes(x, shapes){
+  for(const s of shapes){
+    if(s.type==='dot'){ x.beginPath(); x.arc(s.c[0],s.c[1],s.r,0,2*PI); x.fill(); }
+    else if(s.type==='fill') x.fill(new Path2D(s.d));
+    else { x.lineWidth=s.w; x.stroke(new Path2D(s.d)); }
+  }
+}
+function shapesToSvg(shapes, col){
+  return shapes.map(s=> s.type==='dot' ? `<circle cx="${s.c[0].toFixed(1)}" cy="${s.c[1].toFixed(1)}" r="${s.r.toFixed(1)}" fill="${col}"/>`
+    : s.type==='fill' ? `<path d="${s.d}" fill="${col}"/>`
+    : `<path d="${s.d}" fill="none" stroke="${col}" stroke-width="${s.w}" stroke-linecap="round" stroke-linejoin="round"/>`).join('');
+}
+/* Gato negro sentado en una luna creciente con ornamento tipo mandala y flores abajo a la izquierda. */
+function drawMoonCat(x){
+  x.save(); x.translate(512,512); x.scale(0.92,0.92); x.translate(-512,-512);
+  drawShapes(x, moonCatShapes());
   x.restore();
 }
 /* Cuatro gaviotas: tres siluetas calcadas de la imagen de referencia (coordenadas en px de esa imagen,
@@ -990,8 +1090,11 @@ function decoToSvg(decoKey, col='#000000', bg='#ffffff', textStr=cfg.decoText, f
       return `<g transform="translate(182 262) scale(1.87)" fill="${col}">
         <path d="${GULLS.grande}"/><path d="${GULLS.medio}"/><path d="${GULLS.abajo}"/>
         <g transform="translate(-93 158) scale(0.55)"><path d="${GULLS.medio}"/></g></g>`;
+    case 'lunagato':
+      // vectorial: los mismos trazos que dibuja el canvas, para que el láser los vea
+      return `<g transform="${MOONCAT_TR}">${shapesToSvg(moonCatShapes(), col)}</g>`;
     default: {
-      // gato / lunagato: raster de alta resolución (2048px) en color elegido
+      // gato calicó: raster de alta resolución (el rayado todavía no es vectorial)
       const c=document.createElement('canvas'); c.width=c.height=1024; const cx=c.getContext('2d');
       cx.drawImage(decoCanvas, 0, 0, 1024, 1024);
       cx.globalCompositeOperation='source-in'; cx.fillStyle=col; cx.fillRect(0,0,1024,1024);
@@ -1684,7 +1787,7 @@ function renderPlan(m){
    ============================================================ */
 function renderPrompts(m){
   const lc=LEATHERS[cfg.leather].en, th=THREADS[cfg.thread].en, hw=HW[cfg.hw].en;
-  const tipEn={diagonal:'cut on a diagonal', recta:'cut straight', punta:'cut into an envelope-style point', redondeada:'cut straight with rounded corners'}[cfg.model==='m4'?cfg.topTip:cfg.tip];
+  const tipEn={diagonal:'cut on a diagonal rising towards the top edge', diagonal2:'cut on a diagonal falling towards the bottom edge', recta:'cut straight', punta:'cut into an envelope-style point', redondeada:'cut straight with rounded corners'}[cfg.model==='m4'?cfg.topTip:cfg.tip];
   const techEn={estampado:'blind-debossed (darker, pressed into the leather)', laser:'laser-engraved (dark burnt brown)', dorado:'hot-foil stamped in gold'}[cfg.tech];
   const decoEn={texto:`the text "${cfg.decoText}" in a ${({serif:'classic serif',cursiva:'script',moderna:'spaced geometric sans-serif',maquina:'typewriter'})[cfg.font]} typeface`,
     monograma:`a circular monogram with the initials "${initials(cfg.decoText||'A')}"`, marco:`a thin decorative rectangular frame with the text "${cfg.decoText}"`,
@@ -1724,6 +1827,10 @@ function renderPrompts(m){
 const NKEY='cubrelibros-plancha';
 const nest=Object.assign({W:100, L:100, gap:0.5, edge:1, rot:true, items:[]}, JSON.parse(localStorage.getItem(NKEY)||'{}'));
 const saveNest=()=>localStorage.setItem(NKEY, JSON.stringify(nest));
+if(needTipFlip){
+  for(const it of nest.items) if(it.cfg && it.cfg.tip==='diagonal') it.cfg.tip='diagonal2';
+  saveNest(); localStorage.setItem(TIPFLIP,'1');
+}
 const NCOLORS=['#d39a6a','#8fae78','#7d9fc2','#c78590','#ae9bd0','#d2b25c','#6fb3ae','#bf9370'];
 const ncol=(i)=>NCOLORS[i%NCOLORS.length];
 

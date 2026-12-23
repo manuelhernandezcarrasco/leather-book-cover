@@ -63,6 +63,21 @@
   table.cut th{font-size:11px;text-transform:uppercase;letter-spacing:.05em;color:var(--muted)}
   .promptbox{background:#fff;border:1px solid var(--line);border-radius:8px;padding:12px 14px;margin:10px 0 18px;white-space:pre-wrap;font:13px/1.5 ui-monospace,Menlo,monospace}
   .pbtn{background:var(--accent);color:#fff;border:0;border-radius:6px;padding:6px 12px;cursor:pointer;font:inherit;font-size:13px}
+  .pbtn.sec{background:#fff;color:var(--ink);border:1px solid var(--line)}
+  .pbtn.sec:hover{border-color:var(--accent);color:var(--accent)}
+  .pbtn.laser{background:#2b2520;color:#fff}
+  .pbtn.laser:hover{background:#433930}
+  .btnrow{display:flex;flex-wrap:wrap;gap:8px;align-items:center;margin-top:14px}
+  .planctl{display:flex;flex-wrap:wrap;gap:12px 18px;align-items:center;background:#fff;border:1px solid var(--line);border-radius:8px;padding:8px 12px;margin-bottom:10px;font-size:13px}
+  .planctl label{display:flex;align-items:center;gap:6px;cursor:pointer}
+  .laser-note{font-size:12px;color:var(--muted);margin-top:6px}
+  .coord-card{background:#fff;border:1px solid var(--line);border-radius:8px;padding:12px 14px;margin-top:14px}
+  .coord-card h3{margin:0 0 6px;font-size:14px;color:var(--accent)}
+  .coord-card p.sub{margin:0 0 8px;font-size:12px;color:var(--muted)}
+  .badge{display:inline-block;padding:1px 6px;border-radius:4px;font-size:11px;font-weight:600}
+  .badge.hole{background:#e3eff7;color:#1d5e8a}
+  .badge.deco{background:#f3e8f7;color:#7b3b8c}
+  .badge.fold{background:#f5ebe2;color:#8a4a24}
   .chk{display:flex;align-items:center;gap:8px;margin:6px 0}
   .modelbar button.addnest{margin-left:auto;border-style:dashed;border-color:var(--accent);color:var(--accent)}
   .modelbar button.addnest.flash{background:var(--ok);border-color:var(--ok);border-style:solid;color:#fff}
@@ -123,10 +138,23 @@
     </section>
     <section class="tab" id="plan"><div class="pad">
       <h2>Plano técnico</h2>
-      <p class="lead">Se arma con los valores del panel izquierdo. Las líneas: <b>—— corte</b> · <b>– – pliegue / referencia</b> · <b>· · · costura (puntada 4 mm, a 4,5 mm del borde)</b>. El molde 1:1 para imprimir se hace con la versión final.</p>
+      <p class="lead">Se arma con los valores del panel izquierdo. Las líneas: <b>—— corte</b> · <b>– – pliegue / referencia</b> · <b>· · · costura (puntada 4 mm, a 4,5 mm del borde)</b> · <b style="color:#1d5e8a">↔ posición de tornillo/anclaje</b> · <b style="color:#7b3b8c">↔ posición de decoración</b>.</p>
+      <div class="planctl noprint" id="planCtl">
+        <label><input type="checkbox" id="chkPlanDims" checked> Mostrar cotas de tornillo y decoración</label>
+        <label><input type="checkbox" id="chkPlanDeco" checked> Mostrar diseño de decoración en el plano</label>
+        <label><input type="checkbox" id="chkLaserOnlyA" checked> Exportar láser solo pieza principal A (sin bolsillo ni tira/retazo)</label>
+        <label><input type="checkbox" id="chkLaserRef"> Incluir líneas de pliegue en exportación láser (solo referencia, no cortar)</label>
+      </div>
       <div id="planSvg"></div>
+      <div class="btnrow noprint" id="planExports">
+        <button class="pbtn laser" id="btnLaserSvg">⬇ Exportar SVG 1:1 para láser (mm)</button>
+        <button class="pbtn sec" id="btnLaserDxf">⬇ Exportar DXF 1:1 (mm)</button>
+        <button class="pbtn sec" id="btnPlanSvg">⬇ Descargar plano con cotas (SVG)</button>
+        <button class="pbtn sec" onclick="window.print()">Imprimir plano</button>
+      </div>
+      <div class="laser-note noprint">Archivo láser 1:1 en milímetros (vista <b>lado flor arriba</b>, listo para corte + grabado en una sola pasada): <b style="color:#d00">Rojo</b> = corte y agujeros · <b style="color:#000">Negro</b> = grabado láser · <b style="color:#00f">Azul</b> = pliegues de referencia (no cortar). Compatible con LightBurn, CorelDRAW, Illustrator e Inkscape.</div>
+      <div id="planCoords"></div>
       <div id="cutlist"></div>
-      <p class="noprint" style="margin-top:16px"><button class="pbtn" onclick="window.print()">Imprimir el plano (no es a escala)</button></p>
     </div></section>
     <section class="tab" id="nest"><div class="pad">
       <h2>Plancha de cuero</h2>
@@ -134,6 +162,10 @@
       <div class="nestctl" id="nestCtl"></div>
       <div id="nestSummary"></div>
       <div id="nestSvg"></div>
+      <div class="btnrow noprint" id="nestExports" style="display:none">
+        <button class="pbtn laser" id="btnNestLaserSvg">⬇ Exportar plancha SVG 1:1 para láser (mm)</button>
+        <button class="pbtn sec" id="btnNestPlanSvg">⬇ Descargar plano de plancha con cotas (SVG)</button>
+      </div>
       <div id="nestList"></div>
     </div></section>
     <section class="tab" id="prompt"><div class="pad">
@@ -223,7 +255,7 @@ const hasScrew = ()=>(OWN() || CL()==='retazo' || CL()==='cordon') && cfg.hw!=='
 const bandT = ()=>CL()==='cordon' ? cfg.cordD : CL()==='elastico' ? 0.12 : TH;
 const TIPS = {diagonal:'Diagonal (como la foto)', recta:'Recta', punta:'En punta (sobre)', redondeada:'Esquinas redondeadas'};
 const DECOS = {ninguna:'Sin decoración', texto:'Texto', monograma:'Monograma en círculo', marco:'Marco + texto',
-  hoja:'Hoja', montana:'Montañas y sol', brujula:'Rosa de los vientos', pino:'Pino', luna:'Luna y estrellas', pluma:'Pluma', gato:'Gato calicó', lunagato:'Gato en la luna', gaviotas:'Cuatro gaviotas'};
+  hoja:'Hoja', montana:'Montañas y sol', brujula:'Rosa de los vientos (original)', brujula2:'Rosa de los vientos (N·S·E·W líneas)', brujula3:'Rosa de los vientos (náutica facetada)', pino:'Pino', luna:'Luna y estrellas', pluma:'Pluma', gato:'Gato calicó', lunagato:'Gato en la luna', gaviotas:'Cuatro gaviotas'};
 const FONTS = {serif:'Serif clásica', cursiva:'Cursiva', moderna:'Moderna (palo seco)', maquina:'Máquina de escribir'};
 const FONTCSS = {serif:'600 {s}px Georgia, "Times New Roman", serif', cursiva:'{s}px "Snell Roundhand","Brush Script MT","Segoe Script",cursive',
   moderna:'500 {s}px "Futura","Avenir Next","Helvetica Neue",Arial,sans-serif', maquina:'600 {s}px "American Typewriter","Courier New",monospace'};
@@ -471,7 +503,7 @@ function computeModel(){
     const g=hw(cfg.bookT); m.headPath=makePath([...g.pts, [Hc/2-60, g.zE]]); m.headAct=plen(g.pts);
   }
   let mx=-1e9; for(let i=0;i<=40;i++){ mx=Math.max(mx, m.tipOff(-Hc/2+Hc*i/40)); }
-  m.maxLen=m.sBF+m.Fp+mx;
+  m.maxLen=m.both ? m.sTot : m.sBF+m.Fp+mx;
   m.closed=closedGeom(m.T, m.cb, m.Pw, m.S, m.D, m.both);
   m.open=openGeom(m.T, m.cb, m.Pw, m.S, m.D, m.both);
   // métricas
@@ -525,9 +557,35 @@ function leatherPieces(m){
   const P=[], rect=(w,h)=>[[0,0],[w,0],[w,h],[0,h]];
   let s0=Infinity, s1=-Infinity, y0=Infinity, y1=-Infinity;
   for(const [s,y] of m.outline){ s0=Math.min(s0,s); s1=Math.max(s1,s); y0=Math.min(y0,y); y1=Math.max(y1,y); }
-  P.push({key:'A', name:'Principal', poly:m.outline.map(([s,y])=>[s-s0, y1-y]), w:s1-s0, h:y1-y0, area:m.areaA});
+  const px=(s)=>s-s0, py=(y)=>y1-y;
+  const folds=[m.D, m.D+m.Pw, m.D+m.Pw+m.S, m.sBF].map(s=>({x1:px(s), y1:py(m.Hc/2), x2:px(s), y2:py(-m.Hc/2)}));
+  if(m.top) folds.push({x1:px(m.sTopA), y1:py(m.Hc/2), x2:px(m.sTopB), y2:py(m.Hc/2)});
+  const holes=[];
+  if(OWN()){
+    if(hasScrew()){
+      holes.push({type:'circle', x:px(m.sScrew), y:py(m.screwY), r:0.225});
+      if(m.tongue) holes.push({type:'slit', x:px(m.sTabHole), y:py(0), len:1.0, vert:false});
+      if(m.top){ const mx=(m.sTopA+m.sTopB)/2; holes.push({type:'slit', x:px(mx), y:py(m.Hc/2+m.flapLen(mx)-1.5), len:1.0, vert:true}); }
+    }
+  } else if(hasScrew()){
+    holes.push({type:'circle', x:px(m.sScrew), y:py(m.screwY), r:0.225});
+  } else if(CL()==='cordon'){
+    holes.push({type:'circle', x:px(m.sScrew), y:py(m.screwY), r:(cfg.cordD+0.1)/2});
+  } else if(CL()==='elastico'){
+    for(const dx of [-0.35,0.35]) holes.push({type:'slit', x:px(m.sElastic+dx), y:py(m.screwY), len:cfg.strapW+0.2, vert:true});
+  }
+  let deco=null;
+  if(cfg.deco!=='ninguna'){
+    const sc=m.decoS.sc, lomo=m.decoS.pos==='lomo';
+    const sw=lomo?Math.min(cfg.decoSize, m.S*0.95):cfg.decoSize, sh=cfg.decoSize, yc=lomo?cfg.decoY*0.4:cfg.decoY;
+    deco={key:cfg.deco, x:px(sc), y:py(yc), w:sw, h:sh, rot90:lomo, text:cfg.decoText, font:cfg.font};
+  }
+  P.push({key:'A', name:'Principal', poly:m.outline.map(([s,y])=>[px(s), py(y)]), w:s1-s0, h:y1-y0, area:m.areaA, meta:{folds, holes, deco}});
   if(!m.both) P.push({key:'B', name:'Bolsillo trasero', poly:rect(m.D,m.Hc), w:m.D, h:m.Hc, area:m.D*m.Hc});
-  if(CL()==='retazo') P.push({key:m.both?'B':'C', name:'Tira', poly:rect(cfg.strapLen,cfg.strapW), w:cfg.strapLen, h:cfg.strapW, area:cfg.strapLen*cfg.strapW});
+  if(CL()==='retazo'){
+    const tholes=hasScrew()?[{type:'circle', x:1.0, y:cfg.strapW/2, r:0.225}]:[];
+    P.push({key:m.both?'B':'C', name:'Tira', poly:rect(cfg.strapLen,cfg.strapW), w:cfg.strapLen, h:cfg.strapW, area:cfg.strapLen*cfg.strapW, meta:{folds:[], holes:tholes, deco:null}});
+  }
   if(m.tongue && !hasScrew()){ const lw=2*m.tabR+3; P.push({key:'C', name:'Presilla', poly:rect(lw,1.2), w:lw, h:1.2, area:lw*1.2}); }
   return P;
 }
@@ -758,6 +816,64 @@ function drawDeco(){
       star(x,C,C,470,70,4,-PI/2); x.save(); x.globalAlpha=0.9; star(x,C,C,300,50,4,-PI/4); x.restore();
       x.globalCompositeOperation='destination-out'; x.beginPath(); x.arc(C,C,28,0,2*PI); x.fill(); x.globalCompositeOperation='source-over';
       x.font='700 110px Georgia,serif'; x.fillText('N', C, 70); break; }
+    case 'brujula2': {
+      // Modelo 2 (imagen 1): doble anillo exterior, anillo interior, estrella 4+4 en líneas limpias, círculo central y letras N S E W apenas separadas
+      x.save(); x.lineJoin='miter'; x.miterLimit=6;
+      x.lineWidth=13;
+      x.beginPath(); x.arc(C,C,282,0,2*PI); x.stroke();
+      x.beginPath(); x.arc(C,C,256,0,2*PI); x.stroke();
+      x.beginPath(); x.arc(C,C,135,0,2*PI); x.stroke();
+      const polyStar=(R,r,n,rot)=>{ x.beginPath(); for(let i=0;i<2*n;i++){ const rr=i%2?r:R, a=rot+i*PI/n; const px=C+rr*Math.cos(a), py=C+rr*Math.sin(a); i?x.lineTo(px,py):x.moveTo(px,py); } x.closePath(); };
+      // puntas intercardinales (NE, SE, SW, NW)
+      polyStar(218,58,4,-PI/4);
+      x.globalCompositeOperation='destination-out'; x.fill();
+      x.globalCompositeOperation='source-over'; x.lineWidth=12; x.stroke();
+      // puntas cardinales (N, E, S, W) sobrepasando el doble anillo
+      polyStar(350,50,4,-PI/2);
+      x.globalCompositeOperation='destination-out'; x.fill();
+      x.globalCompositeOperation='source-over'; x.lineWidth=13; x.stroke();
+      // círculo pequeño en el centro
+      x.beginPath(); x.arc(C,C,21,0,2*PI); x.lineWidth=12; x.stroke();
+      // letras cardinales apenas separadas de las puntas
+      x.font='700 82px "Helvetica Neue",Arial,sans-serif';
+      x.fillText('N', C, C-442);
+      x.fillText('S', C, C+444);
+      x.fillText('W', C-442, C+4);
+      x.fillText('E', C+442, C+4);
+      x.restore(); break; }
+    case 'brujula3': {
+      // Modelo 3 (imagen 2): anillo grueso sólido, estrella náutica facetada 4 + 4 + 8 puntas
+      x.save(); x.lineJoin='miter'; x.miterLimit=10;
+      // anillo exterior grueso
+      x.lineWidth=66; x.beginPath(); x.arc(C,C,365,0,2*PI); x.stroke();
+      const drawFaceted=(R,r,n,rot,lw)=>{
+        // borrar fondo debajo de toda la estrella para que el anillo no atraviese las caras blancas
+        x.beginPath();
+        for(let i=0;i<2*n;i++){ const rr=i%2?r:R, a=rot+i*PI/n; const px=C+rr*Math.cos(a), py=C+rr*Math.sin(a); i?x.lineTo(px,py):x.moveTo(px,py); }
+        x.closePath();
+        x.globalCompositeOperation='destination-out'; x.fill();
+        x.globalCompositeOperation='source-over';
+        const step=2*PI/n;
+        for(let i=0;i<n;i++){
+          const a=rot+i*step, aL=a-step/2, aR=a+step/2;
+          const tx=C+R*Math.cos(a), ty=C+R*Math.sin(a);
+          const lx=C+r*Math.cos(aL), ly=C+r*Math.sin(aL);
+          const rx=C+r*Math.cos(aR), ry=C+r*Math.sin(aR);
+          // cara izquierda (antihoraria) rellena sólida
+          x.beginPath(); x.moveTo(C,C); x.lineTo(lx,ly); x.lineTo(tx,ty); x.closePath(); x.fill();
+          // contorno de ambas caras y arista central
+          x.lineWidth=lw;
+          x.beginPath(); x.moveTo(C,C); x.lineTo(lx,ly); x.lineTo(tx,ty); x.lineTo(rx,ry); x.closePath(); x.stroke();
+          x.beginPath(); x.moveTo(C,C); x.lineTo(tx,ty); x.stroke();
+        }
+      };
+      // 8 puntas terciarias pequeñas
+      drawFaceted(232,96,8,-PI/2+PI/8,6);
+      // 4 puntas intercardinales (NE, SE, SW, NW)
+      drawFaceted(305,104,4,-PI/4,8);
+      // 4 puntas cardinales principales (N, E, S, W) saliendo por fuera del anillo
+      drawFaceted(490,108,4,-PI/2,9);
+      x.restore(); break; }
     case 'pino': {
       for(const [y,w] of [[180,160],[360,250],[540,340]]){ x.beginPath(); x.moveTo(C,y-80); x.lineTo(C+w,y+200); x.lineTo(C-w,y+200); x.closePath(); x.fill(); }
       x.fillRect(C-45,740,90,180); x.lineWidth=14; x.beginPath(); x.moveTo(140,930); x.lineTo(884,930); x.stroke(); break; }
@@ -775,6 +891,113 @@ function drawDeco(){
     case 'gaviotas': drawGulls(x); break;
   }
   decoTex.needsUpdate=true;
+}
+
+const escXml=(s)=>String(s).replace(/&/g,'&amp;').replace(/</g,'&lt;').replace(/>/g,'&gt;').replace(/"/g,'&quot;');
+const FONTFAM = {serif:'Georgia, "Times New Roman", serif', cursiva:'"Snell Roundhand","Brush Script MT","Segoe Script",cursive',
+  moderna:'"Futura","Avenir Next","Helvetica Neue",Arial,sans-serif', maquina:'"American Typewriter","Courier New",monospace'};
+/* Genera la decoración como SVG vectorial limpio en coordenadas 0..1024 (para plano técnico y exportación láser 1:1). */
+function decoToSvg(decoKey, col='#000000', bg='#ffffff', textStr=cfg.decoText, fontKey=cfg.font){
+  const C=512, txt=escXml((textStr||'').trim()), ff=FONTFAM[fontKey]||FONTFAM.serif;
+  const starPts=(cx,cy,R,r,n=5,rot=-PI/2)=>{ const p=[]; for(let i=0;i<2*n;i++){ const rr=i%2?r:R, a=rot+i*PI/n; p.push(`${(cx+rr*Math.cos(a)).toFixed(1)},${(cy+rr*Math.sin(a)).toFixed(1)}`); } return p.join(' '); };
+  const ls=fontKey==='moderna'?' letter-spacing="18"':'';
+  switch(decoKey){
+    case 'texto': {
+      const sz=Math.min(280, Math.max(60, Math.round(1100/Math.max(3, (textStr||'').trim().length))));
+      return `<text x="${C}" y="${C+10}" fill="${col}" font-family='${ff}' font-weight="600" font-size="${sz}"${ls} text-anchor="middle" dominant-baseline="central">${txt}</text>`;
+    }
+    case 'monograma': {
+      const ini=escXml(initials(textStr||'A')), sz=ini.length>2?270:350;
+      return `<circle cx="${C}" cy="${C}" r="440" fill="none" stroke="${col}" stroke-width="22"/>
+        <circle cx="${C}" cy="${C}" r="395" fill="none" stroke="${col}" stroke-width="7"/>
+        <text x="${C}" y="${C+16}" fill="${col}" font-family='${ff}' font-weight="600" font-size="${sz}"${ls} text-anchor="middle" dominant-baseline="central">${ini}</text>`;
+    }
+    case 'marco': {
+      const sz=Math.min(185, Math.max(55, Math.round(900/Math.max(4, (textStr||'').trim().length))));
+      let s=`<rect x="70" y="250" width="884" height="524" fill="none" stroke="${col}" stroke-width="20"/>
+        <rect x="105" y="285" width="814" height="454" fill="none" stroke="${col}" stroke-width="6"/>`;
+      for(const [px,py] of [[70,250],[954,250],[70,774],[954,774]]) s+=`<rect x="${px-26}" y="${py-26}" width="52" height="52" fill="${col}" transform="rotate(45 ${px} ${py})"/>`;
+      s+=`<text x="${C}" y="${C+8}" fill="${col}" font-family='${ff}' font-weight="600" font-size="${sz}"${ls} text-anchor="middle" dominant-baseline="central">${txt}</text>`;
+      return s;
+    }
+    case 'hoja': {
+      let s=`<path d="M512 110 C800 300 780 700 512 900 C244 700 224 300 512 110 Z" fill="none" stroke="${col}" stroke-width="30" stroke-linejoin="round"/>
+        <line x1="512" y1="170" x2="512" y2="980" stroke="${col}" stroke-width="20" stroke-linecap="round"/>`;
+      for(let i=0;i<5;i++){ const y=300+i*120; s+=`<path d="M512 ${y+60} Q632 ${y+10} 712 ${y-50+i*10} M512 ${y+60} Q392 ${y+10} 312 ${y-50+i*10}" fill="none" stroke="${col}" stroke-width="14" stroke-linecap="round"/>`; }
+      return s;
+    }
+    case 'montana':
+      return `<polygon points="110,800 390,360 520,560 660,280 930,800" fill="none" stroke="${col}" stroke-width="30" stroke-linejoin="round"/>
+        <polyline points="330,455 390,420 450,455" fill="none" stroke="${col}" stroke-width="16" stroke-linecap="round" stroke-linejoin="round"/>
+        <polyline points="600,390 660,350 720,390" fill="none" stroke="${col}" stroke-width="16" stroke-linecap="round" stroke-linejoin="round"/>
+        <circle cx="810" cy="250" r="75" fill="none" stroke="${col}" stroke-width="24"/>
+        <line x1="110" y1="870" x2="930" y2="870" stroke="${col}" stroke-width="14" stroke-linecap="round"/>`;
+    case 'brujula':
+      return `<circle cx="${C}" cy="${C}" r="420" fill="none" stroke="${col}" stroke-width="22"/>
+        <circle cx="${C}" cy="${C}" r="330" fill="none" stroke="${col}" stroke-width="8"/>
+        <polygon points="${starPts(C,C,300,50,4,-PI/4)}" fill="${col}"/>
+        <polygon points="${starPts(C,C,470,70,4,-PI/2)}" fill="${col}"/>
+        <circle cx="${C}" cy="${C}" r="28" fill="${bg}"/>
+        <text x="${C}" y="70" fill="${col}" font-family="Georgia,serif" font-weight="700" font-size="110" text-anchor="middle" dominant-baseline="central">N</text>`;
+    case 'brujula2':
+      return `<g stroke-linejoin="miter" stroke-miterlimit="6">
+        <circle cx="${C}" cy="${C}" r="282" fill="none" stroke="${col}" stroke-width="13"/>
+        <circle cx="${C}" cy="${C}" r="256" fill="none" stroke="${col}" stroke-width="13"/>
+        <circle cx="${C}" cy="${C}" r="135" fill="none" stroke="${col}" stroke-width="13"/>
+        <polygon points="${starPts(C,C,218,58,4,-PI/4)}" fill="${bg}" stroke="${col}" stroke-width="12"/>
+        <polygon points="${starPts(C,C,350,50,4,-PI/2)}" fill="${bg}" stroke="${col}" stroke-width="13"/>
+        <circle cx="${C}" cy="${C}" r="21" fill="${bg}" stroke="${col}" stroke-width="12"/>
+        <text x="${C}" y="${C-442}" fill="${col}" font-family='"Helvetica Neue",Arial,sans-serif' font-weight="700" font-size="82" text-anchor="middle" dominant-baseline="central">N</text>
+        <text x="${C}" y="${C+444}" fill="${col}" font-family='"Helvetica Neue",Arial,sans-serif' font-weight="700" font-size="82" text-anchor="middle" dominant-baseline="central">S</text>
+        <text x="${C-442}" y="${C+4}" fill="${col}" font-family='"Helvetica Neue",Arial,sans-serif' font-weight="700" font-size="82" text-anchor="middle" dominant-baseline="central">W</text>
+        <text x="${C+442}" y="${C+4}" fill="${col}" font-family='"Helvetica Neue",Arial,sans-serif' font-weight="700" font-size="82" text-anchor="middle" dominant-baseline="central">E</text>
+      </g>`;
+    case 'brujula3': {
+      const facetedSvg=(R,r,n,rot,lw)=>{
+        let s=`<polygon points="${starPts(C,C,R,r,n,rot)}" fill="${bg}" stroke="none"/>`;
+        const step=2*PI/n;
+        for(let i=0;i<n;i++){
+          const a=rot+i*step, aL=a-step/2, aR=a+step/2;
+          const tx=(C+R*Math.cos(a)).toFixed(1), ty=(C+R*Math.sin(a)).toFixed(1);
+          const lx=(C+r*Math.cos(aL)).toFixed(1), ly=(C+r*Math.sin(aL)).toFixed(1);
+          const rx=(C+r*Math.cos(aR)).toFixed(1), ry=(C+r*Math.sin(aR)).toFixed(1);
+          s+=`<polygon points="${C},${C} ${lx},${ly} ${tx},${ty}" fill="${col}" stroke="${col}" stroke-width="${lw}" stroke-linejoin="miter"/>`;
+          s+=`<polygon points="${C},${C} ${tx},${ty} ${rx},${ry}" fill="${bg}" stroke="${col}" stroke-width="${lw}" stroke-linejoin="miter"/>`;
+        }
+        return s;
+      };
+      return `<g stroke-linejoin="miter" stroke-miterlimit="10">
+        <circle cx="${C}" cy="${C}" r="365" fill="none" stroke="${col}" stroke-width="66"/>
+        ${facetedSvg(232,96,8,-PI/2+PI/8,6)}
+        ${facetedSvg(305,104,4,-PI/4,8)}
+        ${facetedSvg(490,108,4,-PI/2,9)}
+      </g>`;
+    }
+    case 'pino':
+      return `<polygon points="512,100 672,380 352,380" fill="${col}"/><polygon points="512,280 762,560 262,560" fill="${col}"/><polygon points="512,460 852,740 172,740" fill="${col}"/>
+        <rect x="467" y="740" width="90" height="180" fill="${col}"/><line x1="140" y1="930" x2="884" y2="930" stroke="${col}" stroke-width="14" stroke-linecap="round"/>`;
+    case 'luna':
+      return `<circle cx="450" cy="${C}" r="330" fill="${col}"/><circle cx="590" cy="440" r="300" fill="${bg}"/>
+        <polygon points="${starPts(770,330,70,28)}" fill="${col}"/><polygon points="${starPts(860,620,48,19)}" fill="${col}"/><polygon points="${starPts(690,800,36,14)}" fill="${col}"/>`;
+    case 'pluma': {
+      let s=`<g transform="translate(512 512) rotate(-36)">
+        <path d="M-10 430 Q10 0 0 -450" fill="none" stroke="${col}" stroke-width="26" stroke-linecap="round"/>
+        <path d="M0 -450 C230 -300 220 100 15 300 M0 -450 C-230 -300 -210 100 -5 300" fill="none" stroke="${col}" stroke-width="20" stroke-linecap="round"/>`;
+      for(let i=0;i<9;i++){ const y=-340+i*68; s+=`<path d="M4 ${y+30} L${150-i*6} ${y-40} M-2 ${y+30} L${-150+i*6} ${y-40}" stroke="${col}" stroke-width="9" stroke-linecap="round"/>`; }
+      return s+'</g>';
+    }
+    case 'gaviotas':
+      return `<g transform="translate(182 262) scale(1.87)" fill="${col}">
+        <path d="${GULLS.grande}"/><path d="${GULLS.medio}"/><path d="${GULLS.abajo}"/>
+        <g transform="translate(-93 158) scale(0.55)"><path d="${GULLS.medio}"/></g></g>`;
+    default: {
+      // gato / lunagato: raster de alta resolución (2048px) en color elegido
+      const c=document.createElement('canvas'); c.width=c.height=1024; const cx=c.getContext('2d');
+      cx.drawImage(decoCanvas, 0, 0, 1024, 1024);
+      cx.globalCompositeOperation='source-in'; cx.fillStyle=col; cx.fillRect(0,0,1024,1024);
+      return `<image href="${c.toDataURL('image/png')}" x="0" y="0" width="1024" height="1024"/>`;
+    }
+  }
 }
 
 /* ---------- materiales ---------- */
@@ -1175,17 +1398,29 @@ function renderInfo(m){
    ============================================================ */
 function renderPlan(m){
   const Hc=m.Hc, L=m.maxLen, D=m.D, Pw=m.Pw, S=m.S, sBF=m.sBF;
-  const mg=4.5, gap=9;
+  const showDims = document.getElementById('chkPlanDims')?.checked ?? true;
+  const showDeco = document.getElementById('chkPlanDeco')?.checked ?? true;
+  const mg=4.8, gap=8.5;
   const stripShown=Math.min(cfg.strapLen, m.both ? L-2 : L-D-6);
   const fM=m.top?m.flapMax:0, topY=Hc/2+fM;     // borde superior de la pieza (modelo 4: punta de la solapa superior)
-  const VW=L+2*mg, VH=mg+Hc+fM+gap+Hc+mg+2;
+  const botH = m.both ? 12 : Math.max(Hc, 12);
+  const VW=L+2*mg+2, VH=mg+Hc+fM+gap+botH+mg;
   const Y=(y)=>mg+topY-y;      // y del molde -> svg
   const X=(s)=>mg+s;
   const fs=0.8;
   let o=`<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 ${VW} ${VH}" font-family="Helvetica,Arial,sans-serif">
-  <defs><marker id="ar" viewBox="0 0 10 10" refX="10" refY="5" markerWidth="5" markerHeight="5" orient="auto-start-reverse"><path d="M0,0 L10,5 L0,10 z" fill="#555"/></marker></defs>
+  <defs>
+    <marker id="ar" viewBox="0 0 10 10" refX="10" refY="5" markerWidth="5" markerHeight="5" orient="auto-start-reverse"><path d="M0,0 L10,5 L0,10 z" fill="#555"/></marker>
+    <marker id="arB" viewBox="0 0 10 10" refX="10" refY="5" markerWidth="5" markerHeight="5" orient="auto-start-reverse"><path d="M0,0 L10,5 L0,10 z" fill="#1d5e8a"/></marker>
+    <marker id="arP" viewBox="0 0 10 10" refX="10" refY="5" markerWidth="5" markerHeight="5" orient="auto-start-reverse"><path d="M0,0 L10,5 L0,10 z" fill="#7b3b8c"/></marker>
+  </defs>
   <style>.cut{fill:#f7efe6;stroke:#2b2520;stroke-width:.07}.fold{stroke:#8a4a24;stroke-width:.05;stroke-dasharray:.5 .3;fill:none}.ref{stroke:#9b8f84;stroke-width:.04;stroke-dasharray:.25 .25;fill:none}
-  .st{stroke:#2b2520;stroke-width:.06;stroke-dasharray:.04 .36;stroke-linecap:round;fill:none}.dim{stroke:#555;stroke-width:.035;fill:none}.t{font-size:${fs}px;fill:#333}.tl{font-size:${fs*1.15}px;fill:#8a4a24;font-weight:700;letter-spacing:.04px}.tm{font-size:${fs*0.85}px;fill:#777}</style>`;
+  .st{stroke:#2b2520;stroke-width:.06;stroke-dasharray:.04 .36;stroke-linecap:round;fill:none}.dim{stroke:#555;stroke-width:.035;fill:none}
+  .dimB{stroke:#1d5e8a;stroke-width:.035;fill:none}.dimP{stroke:#7b3b8c;stroke-width:.035;fill:none}
+  .extB{stroke:#1d5e8a;stroke-width:.025;stroke-dasharray:.2 .15;fill:none}.extP{stroke:#7b3b8c;stroke-width:.025;stroke-dasharray:.2 .15;fill:none}
+  .t{font-size:${fs}px;fill:#333}.tl{font-size:${fs*1.15}px;fill:#8a4a24;font-weight:700;letter-spacing:.04px}.tm{font-size:${fs*0.85}px;fill:#777}
+  .tB{font-size:${fs*0.86}px;fill:#1d5e8a;font-weight:600}.tP{font-size:${fs*0.86}px;fill:#7b3b8c;font-weight:600}
+  .pill{fill:#fff;fill-opacity:.88;stroke:none}</style>`;
   // contorno pieza A
   let d='M'+m.outline.map(([sv,y])=>`${X(sv)},${Y(y)}`).join(' L')+' Z';
   o+=`<path class="cut" d="${d}"/>`;
@@ -1205,43 +1440,151 @@ function renderPlan(m){
   const hst=(a,b,y)=>`<line class="st" x1="${X(a)}" y1="${Y(y)}" x2="${X(b)}" y2="${Y(y)}"/>`;
   for(const yy of [yS,-yS]){ o+=hst(0.2,D-0.3,yy)+hst(D+0.3,2*D-0.2,yy)+hst(sBF-D+0.2,sBF-0.3,yy); if(m.both) o+=hst(sBF+0.3,L-0.2,yy); }
   if(!m.both) o+=`<line class="st" x1="${X(sBF-0.45)}" y1="${Y(yS)}" x2="${X(sBF-0.45)}" y2="${Y(-yS)}"/>`;
-  // anclaje del cierre
-  const ax=X(m.sScrew), ay=Y(m.screwY);
-  const tl=(a,b)=>`<text class="tm" x="${ax}" y="${ay+1.0}" text-anchor="middle">${a}</text><text class="tm" x="${ax}" y="${ay+1.8}" text-anchor="middle">${b}</text>`;
-  const hole=(sx,sy,a,b)=>`<circle cx="${X(sx)}" cy="${Y(sy)}" r=".22" fill="#fff" stroke="#2b2520" stroke-width=".06"/><circle cx="${X(sx)}" cy="${Y(sy)}" r=".04" fill="#2b2520"/><text class="tm" x="${X(sx)}" y="${Y(sy)+1.0}" text-anchor="middle">${a}</text><text class="tm" x="${X(sx)}" y="${Y(sy)+1.8}" text-anchor="middle">${b}</text>`;
-  if(OWN()){
-    if(hasScrew()){
-      o+=hole(m.sScrew, m.screwY, 'Ø 4,5 mm', 'botón (poste)');
-      if(m.tongue) o+=hole(m.sTabHole, 0, 'ojal', 'tajo 1 cm');
-      if(m.top){ const mx=(m.sTopA+m.sTopB)/2; o+=hole(mx, Hc/2+m.flapLen(mx)-1.5, 'ojal', 'tajo 1 cm'); }
-    } else if(m.tongue){
-      const h=m.tabR+0.9;
-      o+=`<rect x="${X(m.sLoop-0.6)}" y="${Y(h)}" width="1.2" height="${2*h}" fill="none" stroke="#b07a3a" stroke-width=".05" stroke-dasharray=".2 .15"/><text class="tm" x="${X(m.sLoop)}" y="${Y(-h)+0.9}" text-anchor="middle">presilla C</text>`;
-    }
-  } else if(hasScrew()){
-    o+=`<circle cx="${ax}" cy="${ay}" r=".22" fill="#fff" stroke="#2b2520" stroke-width=".06"/><circle cx="${ax}" cy="${ay}" r=".04" fill="#2b2520"/>`+tl('Ø 4,5 mm','tornillo Chicago');
-  } else if(CL()==='cordon'){
-    o+=`<circle cx="${ax}" cy="${ay}" r=".2" fill="#fff" stroke="#2b2520" stroke-width=".06"/>`+tl(`Ø ${fmt(cfg.cordD*10+1,0)} mm`,'pasar el cordón y anudar');
-  } else if(CL()==='retazo'){
-    const a=Math.min(cfg.strapW*0.7,0.9)/2;
-    o+=`<rect class="st" x="${ax-a}" y="${ay-a}" width="${2*a}" height="${2*a}"/>`+tl('punta de la tira','cosida en cuadrado');
-  } else if(CL()==='elastico'){
-    const ex=X(m.sElastic), w=cfg.strapW;
-    for(const dx of [-0.35,0.35]) o+=`<line stroke="#2b2520" stroke-width=".08" x1="${ex+dx}" y1="${ay-w/2-0.1}" x2="${ex+dx}" y2="${ay+w/2+0.1}"/>`;
-    o+=`<text class="tm" x="${ex}" y="${ay+w/2+1.0}" text-anchor="middle">2 ranuras de ${fmt(w+0.2)} cm</text><text class="tm" x="${ex}" y="${ay+w/2+1.8}" text-anchor="middle">el elástico se cose por dentro</text>`;
-  }
-  // decoración
-  if(cfg.deco!=='ninguna'){
-    const sc=m.decoS.sc, lomo=m.decoS.pos==='lomo';
-    const sw = lomo?Math.min(cfg.decoSize,S*0.95):cfg.decoSize, yc=lomo?cfg.decoY*0.4:cfg.decoY;
-    o+=`<rect x="${X(sc-sw/2)}" y="${Y(yc+cfg.decoSize/2)}" width="${sw}" height="${cfg.decoSize}" fill="none" stroke="#b07a3a" stroke-width=".05" stroke-dasharray=".2 .15"/><text class="tm" x="${X(sc)}" y="${Y(yc-cfg.decoSize/2)+0.8}" text-anchor="middle">decoración (lado flor)</text>`;
-  }
-  // etiquetas de zonas
-  const lab=(s,txt,sub)=>`<text class="tl" x="${X(s)}" y="${Y(0)}" text-anchor="middle">${txt}</text>${sub?`<text class="tm" x="${X(s)}" y="${Y(0)+0.9}" text-anchor="middle">${sub}</text>`:''}`;
+
+  // etiquetas de zonas (dibujadas antes de las cotas de tornillo y decoración para que no tapen medidas)
+  const lab=(s,txt,sub)=>`<text class="tl" x="${X(s)}" y="${Y(0)}" text-anchor="middle" opacity=".55">${txt}</text>${sub?`<text class="tm" x="${X(s)}" y="${Y(0)+0.9}" text-anchor="middle" opacity=".65">${sub}</text>`:''}`;
   o+=lab(D/2,'SOLAPA INT.','se dobla hacia adentro')+lab(D+Pw/2,'TAPA DELANTERA')+lab(D+Pw+S/2,'LOMO')+lab(D+Pw+S+Pw/2,'TAPA TRASERA',m.both?'':'bolsillo B cosido acá')
     +(m.both ? lab(sBF+D/2,'SOLAPA INT.','se dobla hacia adentro') : m.tongue ? lab(sBF+m.Fp/2,'LENGÜETA','') : lab(sBF+m.Fp/2-1,'SOLAPA EXT.','envuelve el canto').replace(/y="([\d.]+)"/g,(a,v)=>`y="${+v-3}"`));
   o+=`<text class="tm" x="${X(D)+0.25}" y="${Y(Hc/2)+0.8}">pliegue</text><text class="tm" x="${X(sBF)+0.25}" y="${Y(Hc/2)+0.8}">${m.both?'pliegue':'canto trasero'}</text>`;
-  // cotas
+
+  // helper para etiqueta con fondo blanco legible
+  const tag=(cx,cy,txt,cls,rot=0)=>{
+    const w=Math.max(1.8, txt.length*0.42+0.5), h=0.95;
+    const tr=rot?` transform="rotate(${rot} ${cx} ${cy})"` : '';
+    return `<g${tr}><rect class="pill" x="${cx-w/2}" y="${cy-h/2}" width="${w}" height="${h}" rx=".2"/><text class="${cls}" x="${cx}" y="${cy}" text-anchor="middle" dominant-baseline="central">${txt}</text></g>`;
+  };
+  // helper de cotas de posición (desde borde superior y borde lateral más cercano)
+  const drawPointDims=(sx, sy, colCls, marId, topRefY=Hc/2, sideMode='auto')=>{
+    const dCls='dim'+colCls, eCls='ext'+colCls, tCls='t'+colCls;
+    const xPt=X(sx), yPt=Y(sy);
+    // vertical desde borde superior (o punta de solapa superior)
+    const dTop=topRefY-sy;
+    if(dTop>0.3){
+      o+=`<line class="${dCls}" x1="${xPt}" y1="${Y(topRefY)}" x2="${xPt}" y2="${yPt}" marker-start="url(#${marId})" marker-end="url(#${marId})"/>`;
+      o+=tag(xPt, (Y(topRefY)+yPt)/2, `${fmt(dTop)} cm`, tCls);
+    }
+    // horizontal desde borde derecho a esa altura o borde izquierdo
+    const sRight = sy<=Hc/2 && sy>=-Hc/2 ? m.sEnd(sy) : m.sTopB;
+    const sLeft = sy>Hc/2 ? m.sTopA : 0;
+    const dRight=sRight-sx, dLeft=sx-sLeft;
+    const useRight = sideMode==='right' || (sideMode==='auto' && dRight<=dLeft);
+    if(useRight && dRight>0.3){
+      o+=`<line class="${dCls}" x1="${xPt}" y1="${yPt}" x2="${X(sRight)}" y2="${yPt}" marker-start="url(#${marId})" marker-end="url(#${marId})"/>`;
+      o+=tag((xPt+X(sRight))/2, yPt-0.65, `${fmt(dRight)} cm`, tCls);
+    } else if(dLeft>0.3){
+      o+=`<line class="${dCls}" x1="${X(sLeft)}" y1="${yPt}" x2="${xPt}" y2="${yPt}" marker-start="url(#${marId})" marker-end="url(#${marId})"/>`;
+      o+=tag((X(sLeft)+xPt)/2, yPt-0.65, `${fmt(dLeft)} cm`, tCls);
+    }
+  };
+
+  // tabla de coordenadas para marcar en el cuero
+  const coordRows=[];
+  const addCoord=(badge, badgeCls, nombre, sx, sy, extra='', topRefY=Hc/2, botRefY=-Hc/2)=>{
+    const sRight = sy<=Hc/2 && sy>=-Hc/2 ? m.sEnd(sy) : m.sTopB;
+    const dLeft=sx, dRight=sRight-sx, dTop=topRefY-sy, dBot=sy-botRefY;
+    const cmMm=(v)=>`<b>${fmt(v)} cm</b> <span style="color:var(--muted)">(${fmt(v*10,0)} mm)</span>`;
+    coordRows.push(`<tr><td><span class="badge ${badgeCls}">${badge}</span> ${nombre}</td>
+      <td>${cmMm(dLeft)}</td><td>${cmMm(dRight)}</td><td>${cmMm(dTop)}</td><td>${cmMm(dBot)}</td><td>${extra}</td></tr>`);
+  };
+
+  // anclaje del cierre
+  const ax=X(m.sScrew), ay=Y(m.screwY);
+  const tl=(a,b)=>`<text class="tm" x="${ax}" y="${ay+1.0}" text-anchor="middle">${a}</text><text class="tm" x="${ax}" y="${ay+1.8}" text-anchor="middle">${b}</text>`;
+  const hole=(sx,sy,a,b)=>`<circle cx="${X(sx)}" cy="${Y(sy)}" r=".22" fill="#fff" stroke="#1d5e8a" stroke-width=".07"/><circle cx="${X(sx)}" cy="${Y(sy)}" r=".05" fill="#1d5e8a"/><text class="tm" x="${X(sx)}" y="${Y(sy)+1.0}" text-anchor="middle">${a}</text><text class="tm" x="${X(sx)}" y="${Y(sy)+1.8}" text-anchor="middle">${b}</text>`;
+  if(OWN()){
+    if(hasScrew()){
+      o+=hole(m.sScrew, m.screwY, 'Ø 4,5 mm', 'botón (poste)');
+      if(showDims) drawPointDims(m.sScrew, m.screwY, 'B', 'arB');
+      addCoord('Agujero','hole','Botón Chicago (poste)', m.sScrew, m.screwY, `Ø 4,5 mm · a ${fmt(m.sScrew-D)} cm del pliegue del.`);
+      if(m.tongue){
+        o+=hole(m.sTabHole, 0, 'ojal', 'tajo 1 cm');
+        if(showDims) drawPointDims(m.sTabHole, 0, 'B', 'arB', m.tabR, 'right');
+        addCoord('Ojal','hole','Ojal en lengüeta', m.sTabHole, 0, `Tajo 1 cm · a ${fmt(m.sEnd(0)-m.sTabHole)} cm de la punta`);
+      }
+      if(m.top){
+        const mx=(m.sTopA+m.sTopB)/2, oyTop=Hc/2+m.flapLen(mx)-1.5;
+        o+=hole(mx, oyTop, 'ojal', 'tajo 1 cm');
+        if(showDims) drawPointDims(mx, oyTop, 'B', 'arB', Hc/2+m.flapLen(mx));
+        addCoord('Ojal','hole','Ojal en solapa superior', mx, oyTop, `Tajo 1 cm · a 1,5 cm de la punta superior`, Hc/2+m.flapLen(mx), -Hc/2);
+      }
+    } else if(m.tongue){
+      const h=m.tabR+0.9;
+      o+=`<rect x="${X(m.sLoop-0.6)}" y="${Y(h)}" width="1.2" height="${2*h}" fill="none" stroke="#1d5e8a" stroke-width=".05" stroke-dasharray=".2 .15"/><text class="tm" x="${X(m.sLoop)}" y="${Y(-h)+0.9}" text-anchor="middle">presilla C</text>`;
+      if(showDims) drawPointDims(m.sLoop, 0, 'B', 'arB');
+      addCoord('Presilla','hole','Centro presilla C', m.sLoop, 0, `Ancho 1,2 × alto ${fmt(2*h)} cm`);
+    }
+  } else if(hasScrew()){
+    o+=`<circle cx="${ax}" cy="${ay}" r=".22" fill="#fff" stroke="#1d5e8a" stroke-width=".07"/><circle cx="${ax}" cy="${ay}" r=".05" fill="#1d5e8a"/>`+tl('Ø 4,5 mm','tornillo Chicago');
+    if(showDims) drawPointDims(m.sScrew, m.screwY, 'B', 'arB');
+    const zoneNote = m.both ? `a ${fmt(m.sScrew-D)} cm del pliegue delantero` : `a ${fmt(m.sScrew-sBF)} cm del canto trasero`;
+    addCoord('Tornillo','hole','Tornillo Chicago (centro)', m.sScrew, m.screwY, `Ø 4,5 mm · ${zoneNote}`);
+  } else if(CL()==='cordon'){
+    o+=`<circle cx="${ax}" cy="${ay}" r=".2" fill="#fff" stroke="#1d5e8a" stroke-width=".07"/>`+tl(`Ø ${fmt(cfg.cordD*10+1,0)} mm`,'pasar el cordón y anudar');
+    if(showDims) drawPointDims(m.sScrew, m.screwY, 'B', 'arB');
+    addCoord('Agujero','hole','Perforación cordón', m.sScrew, m.screwY, `Ø ${fmt(cfg.cordD*10+1,0)} mm`);
+  } else if(CL()==='retazo'){
+    const a=Math.min(cfg.strapW*0.7,0.9)/2;
+    o+=`<rect class="st" x="${ax-a}" y="${ay-a}" width="${2*a}" height="${2*a}"/>`+tl('punta de la tira','cosida en cuadrado');
+    if(showDims) drawPointDims(m.sScrew, m.screwY, 'B', 'arB');
+    addCoord('Costura','hole','Anclaje tira (centro)', m.sScrew, m.screwY, `Cuadrado ${fmt(2*a)} × ${fmt(2*a)} cm`);
+  } else if(CL()==='elastico'){
+    const ex=X(m.sElastic), w=cfg.strapW;
+    for(const dx of [-0.35,0.35]) o+=`<line stroke="#1d5e8a" stroke-width=".08" x1="${ex+dx}" y1="${ay-w/2-0.1}" x2="${ex+dx}" y2="${ay+w/2+0.1}"/>`;
+    o+=`<text class="tm" x="${ex}" y="${ay+w/2+1.0}" text-anchor="middle">2 ranuras de ${fmt(w+0.2)} cm</text><text class="tm" x="${ex}" y="${ay+w/2+1.8}" text-anchor="middle">el elástico se cose por dentro</text>`;
+    if(showDims) drawPointDims(m.sElastic, m.screwY, 'B', 'arB');
+    addCoord('Ranuras','hole','Centro ranuras elástico', m.sElastic, m.screwY, `2 ranuras de ${fmt(w+0.2)} cm separadas 7 mm (a 1,5 cm del lomo)`);
+  }
+
+  // decoración (vista previa vectorial + cotas desde los bordes)
+  if(cfg.deco!=='ninguna'){
+    const sc=m.decoS.sc, lomo=m.decoS.pos==='lomo';
+    const sw = lomo?Math.min(cfg.decoSize,S*0.95):cfg.decoSize, sh=cfg.decoSize, yc=lomo?cfg.decoY*0.4:cfg.decoY;
+    const rx=X(sc-sw/2), ry=Y(yc+sh/2);
+    if(showDeco){
+      const dCol=cfg.tech==='dorado'?'#b8892a':cfg.tech==='laser'?'#22150e':'#6c4224';
+      const inner=decoToSvg(cfg.deco, dCol, '#f7efe6');
+      if(lomo){
+        o+=`<g transform="translate(${X(sc)} ${Y(yc)}) rotate(-90) scale(${(sh/1024).toFixed(6)} ${(sw/1024).toFixed(6)}) translate(-512 -512)" opacity=".88">${inner}</g>`;
+      } else {
+        o+=`<g transform="translate(${rx.toFixed(3)} ${ry.toFixed(3)}) scale(${(sw/1024).toFixed(6)} ${(sh/1024).toFixed(6)})" opacity=".88">${inner}</g>`;
+      }
+    }
+    o+=`<rect x="${rx}" y="${ry}" width="${sw}" height="${sh}" fill="none" stroke="#7b3b8c" stroke-width=".05" stroke-dasharray=".22 .16"/>`;
+    // cruz en el centro de la decoración
+    o+=`<line stroke="#7b3b8c" stroke-width=".035" x1="${X(sc)-0.35}" y1="${Y(yc)}" x2="${X(sc)+0.35}" y2="${Y(yc)}"/><line stroke="#7b3b8c" stroke-width=".035" x1="${X(sc)}" y1="${Y(yc)-0.35}" x2="${X(sc)}" y2="${Y(yc)+0.35}"/>`;
+    o+=`<text class="tP" x="${X(sc)}" y="${ry-0.3}" text-anchor="middle">${fmt(sw)} × ${fmt(sh)} cm</text>`;
+    if(showDims){
+      // cota vertical desde borde superior al borde superior del recuadro de decoración
+      const dTopBox=Hc/2-(yc+sh/2), dTopCtr=Hc/2-yc;
+      const xGuide=X(sc);
+      if(dTopBox>0.3){
+        o+=`<line class="dimP" x1="${xGuide}" y1="${Y(Hc/2)}" x2="${xGuide}" y2="${ry}" marker-start="url(#arP)" marker-end="url(#arP)"/>`;
+        o+=tag(xGuide, (Y(Hc/2)+ry)/2, `${fmt(dTopBox)} cm`, 'tP');
+      }
+      // cota horizontal desde borde más cercano al borde del recuadro de decoración
+      const sRight=m.sEnd(yc);
+      const dLeftBox=sc-sw/2, dRightBox=sRight-(sc+sw/2);
+      const yGuide=Y(yc);
+      if(dRightBox<=dLeftBox && dRightBox>0.3){
+        o+=`<line class="dimP" x1="${X(sc+sw/2)}" y1="${yGuide}" x2="${X(sRight)}" y2="${yGuide}" marker-start="url(#arP)" marker-end="url(#arP)"/>`;
+        o+=tag((X(sc+sw/2)+X(sRight))/2, yGuide-0.65, `${fmt(dRightBox)} cm`, 'tP');
+      } else if(dLeftBox>0.3){
+        o+=`<line class="dimP" x1="${X(0)}" y1="${yGuide}" x2="${X(sc-sw/2)}" y2="${yGuide}" marker-start="url(#arP)" marker-end="url(#arP)"/>`;
+        o+=tag((X(0)+X(sc-sw/2))/2, yGuide-0.65, `${fmt(dLeftBox)} cm`, 'tP');
+      }
+    }
+    const sRightD=m.sEnd(yc);
+    const mTop=Hc/2-(yc+sh/2), mBot=(yc-sh/2)+Hc/2, mLeft=sc-sw/2, mRight=sRightD-(sc+sw/2);
+    addCoord('Decoración','deco',`${DECOS[cfg.deco]} (centro)`, sc, yc, `Tamaño ${fmt(sw)} × ${fmt(sh)} cm · zona: ${POSS[m.decoS.pos]}`);
+    coordRows.push(`<tr style="background:#faf6fc"><td><span class="badge deco">Recuadro</span> Márgenes del grabado</td>
+      <td><b>${fmt(mLeft)} cm</b> <span style="color:var(--muted)">(${fmt(mLeft*10,0)} mm)</span></td>
+      <td><b>${fmt(mRight)} cm</b> <span style="color:var(--muted)">(${fmt(mRight*10,0)} mm)</span></td>
+      <td><b>${fmt(mTop)} cm</b> <span style="color:var(--muted)">(${fmt(mTop*10,0)} mm)</span></td>
+      <td><b>${fmt(mBot)} cm</b> <span style="color:var(--muted)">(${fmt(mBot*10,0)} mm)</span></td>
+      <td>Distancias desde los bordes de la pieza A al borde exterior del grabado</td></tr>`);
+  }
+
+  // cotas principales de la pieza A
   const hdim=(a,b,y,txt)=>`<line class="dim" x1="${X(a)}" y1="${y}" x2="${X(b)}" y2="${y}" marker-start="url(#ar)" marker-end="url(#ar)"/><text class="t" x="${(X(a)+X(b))/2}" y="${y-0.25}" text-anchor="middle">${txt}</text>`;
   const ext=(s,y1,y2)=>`<line stroke="#aaa" stroke-width=".02" x1="${X(s)}" y1="${y1}" x2="${X(s)}" y2="${y2}"/>`;
   const yB=Y(-Hc/2)+1.6;
@@ -1249,17 +1592,21 @@ function renderPlan(m){
   for(const [a,b,t] of segs){ o+=ext(a,Y(-Hc/2),yB+0.3)+hdim(a,b,yB,t); }
   o+=ext(m.both?L:sBF+m.Fp,Y(0),yB+0.3);
   o+=ext(0,Y(topY)-2.6,Y(Hc/2))+ext(L,Y(topY)-2.6,Y(Hc/2))+hdim(0,L,Y(topY)-2,`largo total ${fmt(L)} cm`);
-  o+=`<line class="dim" x1="${mg-1.6}" y1="${Y(Hc/2)}" x2="${mg-1.6}" y2="${Y(-Hc/2)}" marker-start="url(#ar)" marker-end="url(#ar)"/><text class="t" transform="translate(${mg-1.9},${Y(0)}) rotate(-90)" text-anchor="middle">${fmt(Hc)}</text>`;
-  if(m.model==='m1' && cfg.tip!=='recta' && cfg.tipDrop>0) o+=`<text class="tm" x="${X(L)+0.3}" y="${Y(-Hc/2)}" >caída ${fmt(cfg.tipDrop)}</text>`;
-  o+=`<text class="tl" x="${X(0)}" y="${Y(topY)-3}" >A · PIEZA PRINCIPAL ×1</text>`;
-  // pieza B
+  o+=`<line class="dim" x1="${mg-1.6}" y1="${Y(Hc/2)}" x2="${mg-1.6}" y2="${Y(-Hc/2)}" marker-start="url(#ar)" marker-end="url(#ar)"/><text class="t" transform="translate(${mg-1.9},${Y(0)}) rotate(-90)" text-anchor="middle">${fmt(Hc)} cm</text>`;
+  if(m.model==='m1' && cfg.tip!=='recta' && cfg.tipDrop>0) o+=`<text class="tm" x="${X(L)+0.3}" y="${Y(-Hc/2)}" >caída ${fmt(cfg.tipDrop)} cm</text>`;
+  o+=`<text class="tl" x="${X(0)}" y="${Y(topY)-3}" >A · PIEZA PRINCIPAL ×1 (${fmt(L)} × ${fmt(m.pieceH)} cm)</text>`;
+
+  // pieza B con cotas
   const oy=Y(-Hc/2)+gap, by=(y)=>oy+Hc/2-y;
   if(!m.both){
-  o+=`<text class="tl" x="${X(0)}" y="${oy-0.6}">B · BOLSILLO TRASERO ×1</text>`;
-  o+=`<rect class="cut" x="${X(0)}" y="${oy}" width="${D}" height="${Hc}"/>`;
-  for(const yy of [yS,-yS]) o+=`<line class="st" x1="${X(0.2)}" y1="${by(yy)}" x2="${X(D-0.3)}" y2="${by(yy)}"/>`;
-  o+=`<line class="st" x1="${X(D-0.45)}" y1="${by(yS)}" x2="${X(D-0.45)}" y2="${by(-yS)}"/>`;
-  o+=`<text class="tm" x="${X(D/2)}" y="${by(0)}" text-anchor="middle">${fmt(D)} × ${fmt(Hc)}</text><text class="tm" x="${X(D/2)}" y="${by(0)+0.9}" text-anchor="middle">borde cosido → canto</text>`;
+    o+=`<text class="tl" x="${X(0)}" y="${oy-1.4}">B · BOLSILLO TRASERO ×1</text>`;
+    o+=`<rect class="cut" x="${X(0)}" y="${oy}" width="${D}" height="${Hc}"/>`;
+    for(const yy of [yS,-yS]) o+=`<line class="st" x1="${X(0.2)}" y1="${by(yy)}" x2="${X(D-0.3)}" y2="${by(yy)}"/>`;
+    o+=`<line class="st" x1="${X(D-0.45)}" y1="${by(yS)}" x2="${X(D-0.45)}" y2="${by(-yS)}"/>`;
+    o+=`<text class="tm" x="${X(D/2)}" y="${by(0)}" text-anchor="middle">${fmt(D)} × ${fmt(Hc)} cm</text><text class="tm" x="${X(D/2)}" y="${by(0)+0.9}" text-anchor="middle">borde cosido → canto</text>`;
+    // cotas de pieza B
+    o+=hdim(0, D, oy-0.45, `${fmt(D)} cm`);
+    o+=`<line class="dim" x1="${mg-1.6}" y1="${oy}" x2="${mg-1.6}" y2="${oy+Hc}" marker-start="url(#ar)" marker-end="url(#ar)"/><text class="t" transform="translate(${mg-1.9},${oy+Hc/2}) rotate(-90)" text-anchor="middle">${fmt(Hc)} cm</text>`;
   }
   // pieza del cierre
   const cx0=m.both?X(0):X(D+5), cy=oy+2, letter=m.both?'B':'C';
@@ -1269,9 +1616,9 @@ function renderPlan(m){
     const h=stripShown/2-0.6;
     o+=`<rect class="cut" x="${cx0}" y="${cy}" width="${h}" height="${cfg.strapW}"/><rect class="cut" x="${cx0+h+1.2}" y="${cy}" width="${h}" height="${cfg.strapW}"/>`;
     o+=`<path d="M${cx0+h+0.25},${cy-0.3} l.3,${cfg.strapW/2+0.3} l-.3,${cfg.strapW/2+0.3} M${cx0+h+0.95},${cy-0.3} l.3,${cfg.strapW/2+0.3} l-.3,${cfg.strapW/2+0.3}" stroke="#2b2520" stroke-width=".05" fill="none"/>`;
-    o+=`<text class="tm" x="${cx0+h+0.6}" y="${cy+cfg.strapW+1.2}" text-anchor="middle">(cortada en el dibujo)</text>`;
+    o+=`<text class="tm" x="${cx0+h+0.6}" y="${cy+cfg.strapW+1.2}" text-anchor="middle">(cortada en el dibujo · largo real ${fmt(cfg.strapLen,0)} cm)</text>`;
   } else o+=`<rect class="cut" x="${cx0}" y="${cy}" width="${cfg.strapLen}" height="${cfg.strapW}"/>`;
-  if(hasScrew()) o+=`<circle cx="${cx0+1}" cy="${cy+cfg.strapW/2}" r=".22" fill="#fff" stroke="#2b2520" stroke-width=".06"/><text class="tm" x="${cx0+1.5}" y="${cy+cfg.strapW+1.2}">perforación a 1 cm del extremo</text>`;
+  if(hasScrew()) o+=`<circle cx="${cx0+1}" cy="${cy+cfg.strapW/2}" r=".22" fill="#fff" stroke="#1d5e8a" stroke-width=".07"/><text class="tm" x="${cx0+1.5}" y="${cy+cfg.strapW+1.2}">perforación Ø 4,5 mm a 1,0 cm del extremo (centrada a ${fmt(cfg.strapW/2,2)} cm)</text>`;
   else { const a=Math.min(cfg.strapW*0.7,0.9)/2; o+=`<rect class="st" x="${cx0+1-a}" y="${cy+cfg.strapW/2-a}" width="${2*a}" height="${2*a}"/><text class="tm" x="${cx0+1.5}" y="${cy+cfg.strapW+1.2}">se cose a la funda (cuadrado de puntadas)</text>`; }
   } else if(CL()==='cordon'){
     const Ls=Math.min(cfg.strapLen, stripShown);
@@ -1290,17 +1637,34 @@ function renderPlan(m){
     for(let i=1;i<6;i++) o+=`<line stroke="#9b8f84" stroke-width=".02" x1="${cx0}" y1="${cy+cfg.strapW*i/6}" x2="${cx0+h}" y2="${cy+cfg.strapW*i/6}"/>`;
     o+=`<text class="tm" x="${cx0}" y="${cy+cfg.strapW+1.2}">${ELASTICS[cfg.elastic].name.toLowerCase()} · 1,5 cm por punta para coser · probar tensión antes de cortar</text>`;
   }
-  // notas
+  // notas (ajustadas al ancho disponible para que nunca se corten)
   const notes=[`Cuero graso (pull-up) 1,4–1,6 mm · ${LEATHERS[cfg.leather].name} · cantos crudos, apenas lijados`,
-    `Costura: máquina, aguja cuero 130/705 H LL n.º 100, hilo poliéster grueso ${THREADS[cfg.thread].name.toLowerCase()}, puntada 4 mm, a 4,5 mm del borde`,
-    m.top ? `Diseñada para libro de referencia ${fmt(Pw-0.5)} × ${fmt(Hc-2)} × ${fmt(S-0.5)} cm (aprox.) · la solapa superior pasa por la cabeza del libro y baja ${fmt(cfg.F)} cm sobre el frente`
-    : m.tongue ? `Diseñada para libro de referencia ${fmt(Pw-0.5)} × ${fmt(Hc-2)} × ${fmt(S-0.5)} cm (aprox.) · la lengüeta cubre ${fmt(cfg.F)} cm del frente con el lomo de referencia`
-    : m.both ? `Diseñada para libro de referencia ${fmt(Pw-0.5)} × ${fmt(Hc-2)} × ${fmt(S-0.5)} cm (aprox.) · las dos solapas int. se doblan y se cosen solo arriba y abajo`
-           : `Diseñada para libro de referencia ${fmt(Pw-0.5)} × ${fmt(Hc-2)} × ${fmt(S-0.5)} cm (aprox.) · la solapa ext. cubre ${fmt(cfg.F)} cm con el lomo de referencia`,
+    `Costura: aguja cuero n.º 100 · hilo ${THREADS[cfg.thread].name.toLowerCase()} · puntada 4 mm, a 4,5 mm del borde`,
+    m.top ? `Libro ref. ${fmt(Pw-0.5)} × ${fmt(Hc-2)} × ${fmt(S-0.5)} cm · solapa sup. baja ${fmt(cfg.F)} cm sobre el frente`
+    : m.tongue ? `Libro ref. ${fmt(Pw-0.5)} × ${fmt(Hc-2)} × ${fmt(S-0.5)} cm · lengüeta cubre ${fmt(cfg.F)} cm del frente`
+    : m.both ? `Libro ref. ${fmt(Pw-0.5)} × ${fmt(Hc-2)} × ${fmt(S-0.5)} cm · ambas solapas int. se cosen arriba y abajo`
+           : `Libro ref. ${fmt(Pw-0.5)} × ${fmt(Hc-2)} × ${fmt(S-0.5)} cm · solapa ext. cubre ${fmt(cfg.F)} cm`,
     `Cada costura atraviesa 2 capas. Probar antes en un retazo.`];
-  notes.forEach((n,i)=>{ o+=`<text class="t" x="${cx0}" y="${cy+5+i*1.1}">• ${n}</text>`; });
+  const noteX = m.both ? X(0) : X(D+5);
+  const noteFs = Math.min(fs, (VW - noteX - 1.5) / 42);
+  notes.forEach((n,i)=>{ o+=`<text class="t" style="font-size:${noteFs.toFixed(2)}px" x="${noteX}" y="${cy+4.8+i*(noteFs*1.45)}">• ${n}</text>`; });
   o+='</svg>';
   document.getElementById('planSvg').innerHTML=o;
+
+  // tabla de coordenadas para marcar en el cuero
+  const foldsHtml = [
+    ['Pliegue solapa int. del.', D],
+    ['Inicio del lomo', D+Pw],
+    ['Fin del lomo', D+Pw+S],
+    [m.both ? 'Pliegue solapa int. tras.' : 'Canto trasero (inicio solapa)', sBF]
+  ].map(([nm,sv])=>`<tr><td><span class="badge fold">Pliegue</span> ${nm}</td><td><b>${fmt(sv)} cm</b> <span style="color:var(--muted)">(${fmt(sv*10,0)} mm)</span></td><td><b>${fmt(L-sv)} cm</b> <span style="color:var(--muted)">(${fmt((L-sv)*10,0)} mm)</span></td><td>—</td><td>—</td><td>Línea vertical de referencia</td></tr>`).join('');
+  document.getElementById('planCoords').innerHTML=`<div class="coord-card">
+    <h3>Medidas para marcar en el cuero (desde los bordes de la pieza A)</h3>
+    <p class="sub">Todas las distancias se miden desde los bordes exteriores de la pieza A tal como aparece en el plano (vista interior / lado carne). <b>Importante:</b> si marcás del lado flor (arriba), invertí «Borde izq.» con «Borde der.».</p>
+    <table class="cut" style="margin-top:4px;width:100%">
+      <tr><th>Elemento</th><th>Desde borde izq.</th><th>Desde borde der. (a esa altura)</th><th>Desde borde sup.</th><th>Desde borde inf.</th><th>Detalle</th></tr>
+      ${coordRows.join('')}${foldsHtml}
+    </table></div>`;
   const area=netArea(m);
   document.getElementById('cutlist').innerHTML=`<table class="cut"><tr><th>Pieza</th><th>Medida</th><th>Cant.</th><th>Notas</th></tr>
     ${m.both
@@ -1324,7 +1688,10 @@ function renderPrompts(m){
   const techEn={estampado:'blind-debossed (darker, pressed into the leather)', laser:'laser-engraved (dark burnt brown)', dorado:'hot-foil stamped in gold'}[cfg.tech];
   const decoEn={texto:`the text "${cfg.decoText}" in a ${({serif:'classic serif',cursiva:'script',moderna:'spaced geometric sans-serif',maquina:'typewriter'})[cfg.font]} typeface`,
     monograma:`a circular monogram with the initials "${initials(cfg.decoText||'A')}"`, marco:`a thin decorative rectangular frame with the text "${cfg.decoText}"`,
-    hoja:'a simple line-art leaf', montana:'a minimalist line-art mountain range with a sun', brujula:'a compass rose', pino:'a minimalist pine tree', luna:'a crescent moon with small stars', pluma:'a quill feather',
+    hoja:'a simple line-art leaf', montana:'a minimalist line-art mountain range with a sun', brujula:'a compass rose',
+    brujula2:'a minimalist line-art compass rose with a double outer circle, inner ring, crisp hollow 8-point star, tiny center circle, and bold N, S, E, W letters',
+    brujula3:'a classic nautical faceted compass rose inside a thick circular ring, with alternating black-and-white beveled 4 cardinal points, 4 intercardinal points, and 8 small tertiary spikes',
+    pino:'a minimalist pine tree', luna:'a crescent moon with small stars', pluma:'a quill feather',
     gaviotas:'four solid silhouettes of seagulls in flight, one large and three smaller, with scalloped wing feathers, the smallest one trailing behind the others',
     lunagato:'a black cat silhouette seen from behind, sitting on a crescent moon decorated with a mandala-style ornamental pattern and flowers',
     gato:'a minimalist line-art silhouette of a sitting calico cat, its black patches shown as solid fill and its orange patches as fine hatching, the rest left as plain outline'}[cfg.deco];
@@ -1454,11 +1821,12 @@ function renderNest(){
   const nTot=nest.items.reduce((a,it)=>a+it.qty,0);
   document.querySelector('nav button[data-tab="nest"]').textContent = nTot ? `Plancha de cuero (${nTot})` : 'Plancha de cuero';
   document.getElementById('nestM2').textContent=`= ${fmt(nest.W*nest.L/10000,2)} m²`;
-  const sumEl=document.getElementById('nestSummary'), svgEl=document.getElementById('nestSvg'), listEl=document.getElementById('nestList');
+  const sumEl=document.getElementById('nestSummary'), svgEl=document.getElementById('nestSvg'), listEl=document.getElementById('nestList'), expEl=document.getElementById('nestExports');
   if(!nest.items.length){
     sumEl.innerHTML=`<div class="nsum empty">Todavía no agregaste ninguna funda. Elegí un modelo, ajustá las medidas en el panel y tocá <b>＋ Agregar a la plancha</b>. Repetilo con cada modelo que quieras hacer.</div>`;
-    svgEl.innerHTML=''; listEl.innerHTML=''; return;
+    svgEl.innerHTML=''; listEl.innerHTML=''; if(expEl) expEl.style.display='none'; return;
   }
+  if(expEl) expEl.style.display='';
   const {pieces, info}=nestData();
   const W=nest.W, L=nest.L, e=nest.edge;
   const res=packAll(pieces, W, L);
@@ -1486,32 +1854,99 @@ function renderNest(){
   }
   sumEl.innerHTML=s;
 
-  // ----- dibujo -----
-  const sep=8, top=4, VW=ns*W+Math.max(0,ns-1)*sep+4, VH=L+top+3;
-  let o=`<svg xmlns="http://www.w3.org/2000/svg" viewBox="-2 0 ${Math.max(VW,W+4)} ${VH}" font-family="Helvetica,Arial,sans-serif">`;
+  // ----- dibujo con reglas, cotas de plancha y medidas de cada pieza -----
+  const sep=12, top=9, leftM=7.5, rightM=7.5, botM=4;
+  const VW=leftM + ns*W + Math.max(0,ns-1)*sep + rightM, VH=top+L+botM;
+  const tickStep = Math.max(W,L)>160 ? 20 : 10;
+  let o=`<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 ${VW} ${VH}" font-family="Helvetica,Arial,sans-serif">
+  <defs>
+    <marker id="nar" viewBox="0 0 10 10" refX="10" refY="5" markerWidth="5" markerHeight="5" orient="auto-start-reverse"><path d="M0,0 L10,5 L0,10 z" fill="#555"/></marker>
+    <marker id="narG" viewBox="0 0 10 10" refX="10" refY="5" markerWidth="5" markerHeight="5" orient="auto-start-reverse"><path d="M0,0 L10,5 L0,10 z" fill="#3f6b3a"/></marker>
+  </defs>`;
   res.sheets.forEach((sh,k)=>{
-    const ox=k*(W+sep), oy=top;
-    o+=`<text x="${ox}" y="${top-1.2}" font-size="1.8" fill="#8a4a24" font-weight="700">${ns>1?`Plancha ${k+1} · `:''}${fmt(W,0)} × ${fmt(L,0)} cm</text>`;
-    o+=`<rect x="${ox}" y="${oy}" width="${W}" height="${L}" fill="${LEATHERS[cfg.leather].hex}" fill-opacity=".14" stroke="#6c4224" stroke-width=".25" rx=".6"/>`;
-    if(e>0) o+=`<rect x="${ox+e}" y="${oy+e}" width="${W-2*e}" height="${L-2*e}" fill="none" stroke="#9b8f84" stroke-width=".12" stroke-dasharray=".8 .6"/>`;
+    const ox=leftM+k*(W+sep), oy=top;
+    // título y cota de ancho arriba
+    o+=`<text x="${ox}" y="${top-5.6}" font-size="2.1" fill="#8a4a24" font-weight="700">${ns>1?`Plancha ${k+1} · `:''}${fmt(W,0)} × ${fmt(L,0)} cm${e>0?` (margen ${fmt(e)} cm)`:''}</text>`;
+    o+=`<line x1="${ox}" y1="${oy-3.6}" x2="${ox+W}" y2="${oy-3.6}" stroke="#555" stroke-width=".16" marker-start="url(#nar)" marker-end="url(#nar)"/>`;
+    o+=`<text x="${ox+W/2}" y="${oy-4.1}" font-size="1.8" fill="#333" text-anchor="middle" font-weight="600">${fmt(W,0)} cm</text>`;
+    // cota de largo a la izquierda
+    o+=`<line x1="${ox-4.2}" y1="${oy}" x2="${ox-4.2}" y2="${oy+L}" stroke="#555" stroke-width=".16" marker-start="url(#nar)" marker-end="url(#nar)"/>`;
+    o+=`<text x="${ox-5.0}" y="${oy+L/2}" font-size="1.8" fill="#333" text-anchor="middle" font-weight="600" transform="rotate(-90 ${ox-5.0} ${oy+L/2})">${fmt(L,0)} cm</text>`;
+    // fondo plancha
+    o+=`<rect x="${ox}" y="${oy}" width="${W}" height="${L}" fill="${LEATHERS[cfg.leather].hex}" fill-opacity=".12" stroke="#6c4224" stroke-width=".28" rx=".4"/>`;
+    // grilla y reglas cada 10 cm (o 20 cm si es muy grande)
+    for(let x=0;x<=W+1e-6;x+=tickStep){
+      if(x>0 && x<W) o+=`<line x1="${ox+x}" y1="${oy}" x2="${ox+x}" y2="${oy+L}" stroke="#8a7a6a" stroke-width=".08" stroke-opacity=".22"/>`;
+      o+=`<line x1="${ox+x}" y1="${oy-1.1}" x2="${ox+x}" y2="${oy}" stroke="#6c4224" stroke-width=".12"/>`;
+      o+=`<text x="${ox+x}" y="${oy-1.4}" font-size="1.35" fill="#7b7168" text-anchor="middle">${x}</text>`;
+    }
+    for(let y=0;y<=L+1e-6;y+=tickStep){
+      if(y>0 && y<L) o+=`<line x1="${ox}" y1="${oy+y}" x2="${ox+W}" y2="${oy+y}" stroke="#8a7a6a" stroke-width=".08" stroke-opacity=".22"/>`;
+      o+=`<line x1="${ox-1.1}" y1="${oy+y}" x2="${ox}" y2="${oy+y}" stroke="#6c4224" stroke-width=".12"/>`;
+      o+=`<text x="${ox-1.5}" y="${oy+y}" font-size="1.35" fill="#7b7168" text-anchor="end" dominant-baseline="central">${y}</text>`;
+    }
+    if(e>0) o+=`<rect x="${ox+e}" y="${oy+e}" width="${W-2*e}" height="${L-2*e}" fill="none" stroke="#9b8f84" stroke-width=".14" stroke-dasharray=".9 .6"/>`;
+
+    // piezas colocadas
     for(const q of sh.placed){
       const p=q.r.p, x0=ox+e+q.x, y0=oy+e+q.y;
-      const pts=p.poly.map(([px,py])=>q.rot ? [x0+(p.h-py), y0+px] : [x0+px, y0+py]);
+      const mapPt=([px,py])=>q.rot ? [x0+(p.h-py), y0+px] : [x0+px, y0+py];
+      const pts=p.poly.map(mapPt);
       const w=q.rot?p.h:p.w, h=q.rot?p.w:p.h;
-      o+=`<polygon points="${pts.map(v=>v.map(n=>n.toFixed(2)).join(',')).join(' ')}" fill="${ncol(p.item)}" fill-opacity=".85" stroke="#2b2520" stroke-width=".14" stroke-linejoin="round"><title>#${p.item+1} ${MODELS[Object.assign({},DEF,nest.items[p.item].cfg).model].name} · ${p.key} ${p.name} · ${fmt(p.w)} × ${fmt(p.h)} cm${q.rot?' (girada)':''}</title></polygon>`;
-      const vert=h>w*1.4, long=Math.max(w,h), short=Math.min(w,h), fs=Math.min(2.4, short*0.7, long/5);
+      const posX=e+q.x, posY=e+q.y;
+      o+=`<polygon points="${pts.map(v=>v.map(n=>n.toFixed(2)).join(',')).join(' ')}" fill="${ncol(p.item)}" fill-opacity=".82" stroke="#2b2520" stroke-width=".16" stroke-linejoin="round"><title>#${p.item+1} ${MODELS[Object.assign({},DEF,nest.items[p.item].cfg).model].name} · ${p.key} ${p.name} · ${fmt(p.w)} × ${fmt(p.h)} cm · pos (${fmt(posX)}; ${fmt(posY)}) cm${q.rot?' (girada)':''}</title></polygon>`;
+      // marcas internas: pliegues, agujeros y decoración
+      if(p.meta){
+        for(const f of p.meta.folds){
+          const a=mapPt([f.x1,f.y1]), b=mapPt([f.x2,f.y2]);
+          o+=`<line x1="${a[0].toFixed(2)}" y1="${a[1].toFixed(2)}" x2="${b[0].toFixed(2)}" y2="${b[1].toFixed(2)}" stroke="#2b2520" stroke-width=".09" stroke-dasharray=".7 .5" stroke-opacity=".45" pointer-events="none"/>`;
+        }
+        for(const hl of p.meta.holes){
+          const c=mapPt([hl.x,hl.y]);
+          if(hl.type==='circle') o+=`<circle cx="${c[0].toFixed(2)}" cy="${c[1].toFixed(2)}" r="${Math.max(0.32,hl.r)}" fill="#fff" stroke="#1d5e8a" stroke-width=".12" pointer-events="none"/>`;
+          else {
+            const dx=hl.vert?0:hl.len/2, dy=hl.vert?hl.len/2:0;
+            const a=mapPt([hl.x-dx, hl.y-dy]), b=mapPt([hl.x+dx, hl.y+dy]);
+            o+=`<line x1="${a[0].toFixed(2)}" y1="${a[1].toFixed(2)}" x2="${b[0].toFixed(2)}" y2="${b[1].toFixed(2)}" stroke="#1d5e8a" stroke-width=".18" pointer-events="none"/>`;
+          }
+        }
+        if(p.meta.deco){
+          const dc=p.meta.deco;
+          const dPts=[[dc.x-dc.w/2,dc.y-dc.h/2],[dc.x+dc.w/2,dc.y-dc.h/2],[dc.x+dc.w/2,dc.y+dc.h/2],[dc.x-dc.w/2,dc.y+dc.h/2]].map(mapPt);
+          o+=`<polygon points="${dPts.map(v=>v.map(n=>n.toFixed(2)).join(',')).join(' ')}" fill="#7b3b8c" fill-opacity=".18" stroke="#7b3b8c" stroke-width=".12" stroke-dasharray=".4 .3" pointer-events="none"/>`;
+        }
+      }
+      // etiqueta con código, medidas y posición en la plancha
+      const vert=h>w*1.4, long=Math.max(w,h), short=Math.min(w,h), fs=Math.min(2.2, short*0.55, long/5.5);
       if(fs>=0.5){
-        const cx=x0+w/2, cy=y0+h/2;
-        o+=`<text x="${cx}" y="${cy}" font-size="${fs}" fill="#2b2520" font-weight="700" text-anchor="middle" dominant-baseline="central"${vert?` transform="rotate(-90 ${cx} ${cy})"`:''} pointer-events="none">#${p.item+1}·${p.key}</text>`;
+        const cx=x0+w/2, cy=y0+h/2, tr=vert?` transform="rotate(-90 ${cx} ${cy})"`:'';
+        const showDimsLine = short >= 4.5 && long >= 10;
+        const showPosLine = short >= 8.5 && long >= 16;
+        const dy1 = showPosLine ? -fs*1.05 : showDimsLine ? -fs*0.55 : 0;
+        o+=`<g${tr} pointer-events="none">`;
+        o+=`<text x="${cx}" y="${cy+dy1}" font-size="${fs}" fill="#2b2520" font-weight="700" text-anchor="middle" dominant-baseline="central">#${p.item+1}·${p.key}${q.rot?' ↻':''}</text>`;
+        if(showDimsLine) o+=`<text x="${cx}" y="${cy+dy1+fs*1.05}" font-size="${(fs*0.76).toFixed(2)}" fill="#2b2520" text-anchor="middle" dominant-baseline="central">${fmt(w)} × ${fmt(h)} cm</text>`;
+        if(showPosLine) o+=`<text x="${cx}" y="${cy+dy1+fs*2.0}" font-size="${(fs*0.64).toFixed(2)}" fill="#3a2f26" text-anchor="middle" dominant-baseline="central">pos (${fmt(posX)}; ${fmt(posY)})</text>`;
+        o+=`</g>`;
       }
     }
-    if(k===ns-1 && ns===1 && res.used<L-e-1){
-      o+=`<line x1="${ox}" x2="${ox+W}" y1="${oy+res.used}" y2="${oy+res.used}" stroke="#3f6b3a" stroke-width=".18" stroke-dasharray="1 .6"/>
-        <text x="${ox+W/2}" y="${oy+(res.used+L)/2}" font-size="1.7" fill="#3f6b3a" text-anchor="middle" dominant-baseline="central">sobra ≈ ${fmt(W,0)} × ${fmt(Math.max(0,L-res.used-e),0)} cm</text>`;
+    // cota de largo usado y sobrante a la derecha
+    const shUsed = sh.placed.length ? e+Math.max(...sh.placed.map(q=>q.y+q.h))-nest.gap : 0;
+    if(shUsed>0 && shUsed<L-0.5){
+      o+=`<line x1="${ox}" x2="${ox+W}" y1="${oy+shUsed}" y2="${oy+shUsed}" stroke="#3f6b3a" stroke-width=".2" stroke-dasharray="1 .6"/>`;
+      const rx=ox+W+2.8;
+      o+=`<line x1="${rx}" y1="${oy}" x2="${rx}" y2="${oy+shUsed}" stroke="#3f6b3a" stroke-width=".16" marker-start="url(#narG)" marker-end="url(#narG)"/>`;
+      o+=`<text x="${rx+1.2}" y="${oy+shUsed/2}" font-size="1.6" fill="#3f6b3a" font-weight="600" text-anchor="middle" transform="rotate(-90 ${rx+1.2} ${oy+shUsed/2})">usado ${fmt(shUsed,0)} cm</text>`;
+      if(L-shUsed>5){
+        o+=`<line x1="${rx}" y1="${oy+shUsed}" x2="${rx}" y2="${oy+L}" stroke="#8a7a6a" stroke-width=".14" stroke-dasharray=".6 .4" marker-start="url(#nar)" marker-end="url(#nar)"/>`;
+        o+=`<text x="${rx+1.2}" y="${oy+(shUsed+L)/2}" font-size="1.5" fill="#7b7168" text-anchor="middle" transform="rotate(-90 ${rx+1.2} ${oy+(shUsed+L)/2})">sobra ${fmt(L-shUsed,0)} cm</text>`;
+        if(k===ns-1 && ns===1) o+=`<text x="${ox+W/2}" y="${oy+(shUsed+L)/2}" font-size="1.8" fill="#3f6b3a" font-weight="600" text-anchor="middle" dominant-baseline="central">sobra ≈ ${fmt(W,0)} × ${fmt(Math.max(0,L-shUsed-e),0)} cm</text>`;
+      }
     }
   });
   o+='</svg>';
   svgEl.innerHTML=o;
+  window.__nestRes={res, W, L, e};
 
   // ----- lista -----
   listEl.innerHTML=`<table class="cut"><tr><th>#</th><th>Funda</th><th>Piezas de cuero</th><th>Cuero neto c/u</th><th>Cant.</th><th></th></tr>
@@ -1542,6 +1977,222 @@ addBtn.onclick=()=>{
   clearTimeout(addBtn._t); addBtn._t=setTimeout(()=>{ addBtn.classList.remove('flash'); addBtn.innerHTML='<b>＋ Agregar a la plancha</b><small>suma este modelo con estas medidas</small>'; }, 1600);
 };
 modelbar.appendChild(addBtn);
+
+/* ============================================================
+   EXPORTACIÓN 1:1 PARA LÁSER (SVG mm / DXF mm) Y PLANOS
+   ============================================================ */
+function downloadFile(name, content, mime){
+  const blob=new Blob([content], {type:mime});
+  const url=URL.createObjectURL(blob);
+  const a=document.createElement('a'); a.href=url; a.download=name;
+  document.body.appendChild(a); a.click(); a.remove();
+  setTimeout(()=>URL.revokeObjectURL(url), 1000);
+}
+
+// Genera SVG 1:1 en milímetros, vista LADO FLOR ARRIBA (lista para cortar y/o grabar)
+function exportLaserSVG(m){
+  const ps=leatherPieces(m), pA=ps[0];
+  const onlyA=document.getElementById('chkLaserOnlyA')?.checked ?? true;
+  const incRef=document.getElementById('chkLaserRef')?.checked ?? false;
+  const pad=10, gap=12; // mm
+  const mm=(cm)=>cm*10;
+  // ubicar piezas: A arriba (y B/C debajo solo si !onlyA)
+  const wA=mm(pA.w), hA=mm(pA.h);
+  let extraW=0, extraH=0;
+  const sub=[];
+  let curX=pad;
+  if(!onlyA){
+    for(let i=1;i<ps.length;i++){
+      const p=ps[i], pw=mm(p.w), ph=mm(p.h);
+      sub.push({p, x:curX, y:pad+hA+gap, w:pw, h:ph});
+      curX+=pw+gap; extraH=Math.max(extraH, ph);
+    }
+  }
+  extraW=Math.max(0, curX-pad-gap);
+  const Wmm=Math.max(wA, extraW)+2*pad;
+  const Hmm=pad+hA+(sub.length?gap+extraH:0)+pad;
+
+  // espejo horizontal para vista lado flor arriba en pieza A
+  const fx=(cmX)=>pad+mm(pA.w-cmX), fy=(cmY)=>pad+mm(cmY);
+  let cut='', holes='', ref='', eng='';
+  // contorno A
+  cut+=`<polygon points="${pA.poly.map(([x,y])=>`${fx(x).toFixed(2)},${fy(y).toFixed(2)}`).join(' ')}"/>`;
+  // pliegues A
+  if(incRef && pA.meta){
+    for(const f of pA.meta.folds) ref+=`<line x1="${fx(f.x1).toFixed(2)}" y1="${fy(f.y1).toFixed(2)}" x2="${fx(f.x2).toFixed(2)}" y2="${fy(f.y2).toFixed(2)}"/>`;
+  }
+  // agujeros / ojales / ranuras A
+  if(pA.meta){
+    for(const hl of pA.meta.holes){
+      if(hl.type==='circle') holes+=`<circle cx="${fx(hl.x).toFixed(2)}" cy="${fy(hl.y).toFixed(2)}" r="${mm(hl.r).toFixed(2)}"/>`;
+      else {
+        const dx=hl.vert?0:mm(hl.len)/2, dy=hl.vert?mm(hl.len)/2:0;
+        holes+=`<line x1="${(fx(hl.x)-dx).toFixed(2)}" y1="${(fy(hl.y)-dy).toFixed(2)}" x2="${(fx(hl.x)+dx).toFixed(2)}" y2="${(fy(hl.y)+dy).toFixed(2)}"/>`;
+      }
+    }
+    // decoración en lado flor (derecha, sin espejar)
+    if(pA.meta.deco){
+      const dc=pA.meta.deco, cx=fx(dc.x), cy=fy(dc.y), dw=mm(dc.w), dh=mm(dc.h);
+      const inner=decoToSvg(dc.key, '#000000', '#ffffff', dc.text, dc.font);
+      if(dc.rot90){
+        eng+=`<g transform="translate(${cx.toFixed(2)} ${cy.toFixed(2)}) rotate(-90) scale(${(dh/1024).toFixed(6)} ${(dw/1024).toFixed(6)}) translate(-512 -512)">${inner}</g>`;
+      } else {
+        eng+=`<g transform="translate(${(cx-dw/2).toFixed(2)} ${(cy-dh/2).toFixed(2)}) scale(${(dw/1024).toFixed(6)} ${(dh/1024).toFixed(6)})">${inner}</g>`;
+      }
+    }
+  }
+  // piezas B / C
+  for(const it of sub){
+    cut+=`<polygon points="${it.p.poly.map(([x,y])=>`${(it.x+mm(x)).toFixed(2)},${(it.y+mm(y)).toFixed(2)}`).join(' ')}"/>`;
+    if(it.p.meta){
+      for(const hl of it.p.meta.holes){
+        if(hl.type==='circle') holes+=`<circle cx="${(it.x+mm(hl.x)).toFixed(2)}" cy="${(it.y+mm(hl.y)).toFixed(2)}" r="${mm(hl.r).toFixed(2)}"/>`;
+      }
+    }
+  }
+  const svg=`<?xml version="1.0" encoding="UTF-8"?>
+<!-- Cubrelibros ${MODELS[m.model].name} · Escala 1:1 en milímetros · Vista LADO FLOR ARRIBA (corte + grabado en una pasada)
+     Capas: CORTE (#ff0000) · AGUJEROS (#ff0000) · GRABADO (#000000) · REFERENCIA_PLIEGUES (#0000ff, no cortar) -->
+<svg xmlns="http://www.w3.org/2000/svg" width="${Wmm.toFixed(2)}mm" height="${Hmm.toFixed(2)}mm" viewBox="0 0 ${Wmm.toFixed(2)} ${Hmm.toFixed(2)}">
+  <g id="CORTE" fill="none" stroke="#ff0000" stroke-width="0.15" stroke-linejoin="round">${cut}</g>
+  <g id="AGUJEROS" fill="none" stroke="#ff0000" stroke-width="0.15">${holes}</g>
+  ${eng ? `<g id="GRABADO">${eng}</g>` : ''}
+  ${ref ? `<g id="REFERENCIA_PLIEGUES" fill="none" stroke="#0000ff" stroke-width="0.15" stroke-dasharray="4 3">${ref}</g>` : ''}
+</svg>`;
+  downloadFile(`cubrelibros-${m.model}-laser-1a1.svg`, svg, 'image/svg+xml;charset=utf-8');
+}
+
+// Genera DXF R12 ASCII 1:1 en milímetros (vista lado flor arriba)
+function exportLaserDXF(m){
+  const ps=leatherPieces(m), pA=ps[0];
+  const onlyA=document.getElementById('chkLaserOnlyA')?.checked ?? true;
+  const incRef=document.getElementById('chkLaserRef')?.checked ?? false;
+  const mm=(cm)=>cm*10, gap=12;
+  const hA=mm(pA.h);
+  let extraH=0;
+  const sub=[]; let curX=0;
+  if(!onlyA){
+    for(let i=1;i<ps.length;i++){
+      const p=ps[i], pw=mm(p.w), ph=mm(p.h);
+      sub.push({p, x:curX, y:hA+gap, w:pw, h:ph});
+      curX+=pw+gap; extraH=Math.max(extraH, ph);
+    }
+  }
+  const Htot=hA+(sub.length?gap+extraH:0);
+  const Yd=(ymm)=>Htot-ymm; // DXF Y hacia arriba
+  const fx=(cmX)=>mm(pA.w-cmX), fy=(cmY)=>Yd(mm(cmY));
+
+  const lines=[];
+  const add=(...a)=>{ for(const v of a) lines.push(String(v)); };
+  const dxfLine=(layer,col,x1,y1,x2,y2)=>add(0,'LINE',8,layer,62,col,10,x1.toFixed(3),20,y1.toFixed(3),11,x2.toFixed(3),21,y2.toFixed(3));
+  const dxfCircle=(layer,col,cx,cy,r)=>add(0,'CIRCLE',8,layer,62,col,10,cx.toFixed(3),20,cy.toFixed(3),40,r.toFixed(3));
+  const dxfPoly=(layer,col,pts,closed=true)=>{
+    add(0,'POLYLINE',8,layer,62,col,66,1,70,closed?1:0);
+    for(const [x,y] of pts) add(0,'VERTEX',8,layer,10,x.toFixed(3),20,y.toFixed(3));
+    add(0,'SEQEND',8,layer);
+  };
+
+  add(0,'SECTION',2,'HEADER',9,'$INSUNITS',70,4,0,'ENDSEC');
+  add(0,'SECTION',2,'ENTITIES');
+  dxfPoly('CORTE', 1, pA.poly.map(([x,y])=>[fx(x), fy(y)]), true);
+  if(pA.meta){
+    if(incRef) for(const f of pA.meta.folds) dxfLine('REFERENCIA', 5, fx(f.x1), fy(f.y1), fx(f.x2), fy(f.y2));
+    for(const hl of pA.meta.holes){
+      if(hl.type==='circle') dxfCircle('AGUJEROS', 1, fx(hl.x), fy(hl.y), mm(hl.r));
+      else {
+        const dx=hl.vert?0:mm(hl.len)/2, dy=hl.vert?mm(hl.len)/2:0;
+        dxfLine('AGUJEROS', 1, fx(hl.x)-dx, fy(hl.y)-dy, fx(hl.x)+dx, fy(hl.y)+dy);
+      }
+    }
+    if(pA.meta.deco){
+      const dc=pA.meta.deco, cx=fx(dc.x), cy=fy(dc.y), hw=mm(dc.w)/2, hh=mm(dc.h)/2;
+      dxfPoly('GRABADO', 7, [[cx-hw,cy-hh],[cx+hw,cy-hh],[cx+hw,cy+hh],[cx-hw,cy+hh]], true);
+      dxfLine('GRABADO', 7, cx-4, cy, cx+4, cy);
+      dxfLine('GRABADO', 7, cx, cy-4, cx, cy+4);
+    }
+  }
+  for(const it of sub){
+    dxfPoly('CORTE', 1, it.p.poly.map(([x,y])=>[it.x+mm(x), Yd(it.y+mm(y))]), true);
+    if(it.p.meta) for(const hl of it.p.meta.holes) if(hl.type==='circle') dxfCircle('AGUJEROS', 1, it.x+mm(hl.x), Yd(it.y+mm(hl.y)), mm(hl.r));
+  }
+  add(0,'ENDSEC',0,'EOF');
+  downloadFile(`cubrelibros-${m.model}-1a1.dxf`, lines.join('\n'), 'application/dxf');
+}
+
+function exportPlanSVG(m){
+  const el=document.querySelector('#planSvg svg'); if(!el) return;
+  downloadFile(`cubrelibros-${m.model}-plano.svg`, '<?xml version="1.0" encoding="UTF-8"?>\n'+el.outerHTML, 'image/svg+xml;charset=utf-8');
+}
+
+function exportNestPlanSVG(){
+  const el=document.querySelector('#nestSvg svg'); if(!el) return;
+  downloadFile(`plancha-cuero-${nest.W}x${nest.L}cm.svg`, '<?xml version="1.0" encoding="UTF-8"?>\n'+el.outerHTML, 'image/svg+xml;charset=utf-8');
+}
+
+// Exporta la plancha acomodada a SVG 1:1 en milímetros para corte y grabado láser (vista lado flor arriba)
+function exportNestLaserSVG(){
+  if(!window.__nestRes) return;
+  const {res, W, L, e}=window.__nestRes;
+  const incRef=document.getElementById('chkLaserRef')?.checked ?? false;
+  const mm=(cm)=>cm*10, sep=20; // 20 mm entre planchas si hay más de una
+  const ns=res.sheets.length;
+  const Wtot=ns*mm(W)+Math.max(0,ns-1)*sep, Htot=mm(L);
+  let cut='', holes='', ref='', eng='', sheetBox='';
+  res.sheets.forEach((sh,k)=>{
+    const ox=k*(mm(W)+sep);
+    sheetBox+=`<rect x="${ox.toFixed(2)}" y="0" width="${mm(W).toFixed(2)}" height="${mm(L).toFixed(2)}"/>`;
+    for(const q of sh.placed){
+      const p=q.r.p;
+      // espejo horizontal de toda la plancha (x_flor = W - x_carne) para vista lado flor arriba
+      const x0=e+q.x, y0=e+q.y;
+      const mapPt=([px,py])=>{
+        const sx = q.rot ? x0+(p.h-py) : x0+px;
+        const sy = q.rot ? y0+px : y0+py;
+        return [ox+mm(W-sx), mm(sy)];
+      };
+      cut+=`<polygon points="${p.poly.map(mapPt).map(v=>v.map(n=>n.toFixed(2)).join(',')).join(' ')}"/>`;
+      if(p.meta){
+        if(incRef) for(const f of p.meta.folds){
+          const a=mapPt([f.x1,f.y1]), b=mapPt([f.x2,f.y2]);
+          ref+=`<line x1="${a[0].toFixed(2)}" y1="${a[1].toFixed(2)}" x2="${b[0].toFixed(2)}" y2="${b[1].toFixed(2)}"/>`;
+        }
+        for(const hl of p.meta.holes){
+          const c=mapPt([hl.x,hl.y]);
+          if(hl.type==='circle') holes+=`<circle cx="${c[0].toFixed(2)}" cy="${c[1].toFixed(2)}" r="${mm(hl.r).toFixed(2)}"/>`;
+          else {
+            const dx=hl.vert?0:hl.len/2, dy=hl.vert?hl.len/2:0;
+            const a=mapPt([hl.x-dx,hl.y-dy]), b=mapPt([hl.x+dx,hl.y+dy]);
+            holes+=`<line x1="${a[0].toFixed(2)}" y1="${a[1].toFixed(2)}" x2="${b[0].toFixed(2)}" y2="${b[1].toFixed(2)}"/>`;
+          }
+        }
+        if(p.meta.deco){
+          const dc=p.meta.deco, c=mapPt([dc.x,dc.y]), dw=mm(dc.w), dh=mm(dc.h);
+          const inner=decoToSvg(dc.key, '#000000', '#ffffff', dc.text, dc.font);
+          const ang = (q.rot ? -90 : 0) + (dc.rot90 ? -90 : 0);
+          eng+=`<g transform="translate(${c[0].toFixed(2)} ${c[1].toFixed(2)}) rotate(${ang}) scale(${(dw/1024).toFixed(6)} ${(dh/1024).toFixed(6)}) translate(-512 -512)">${inner}</g>`;
+        }
+      }
+    }
+  });
+  const svg=`<?xml version="1.0" encoding="UTF-8"?>
+<!-- Plancha de cuero ${W}x${L} cm · Escala 1:1 en milímetros · Vista LADO FLOR ARRIBA -->
+<svg xmlns="http://www.w3.org/2000/svg" width="${Wtot.toFixed(2)}mm" height="${Htot.toFixed(2)}mm" viewBox="0 0 ${Wtot.toFixed(2)} ${Htot.toFixed(2)}">
+  <g id="PLANCHA_LIMITE" fill="none" stroke="#999999" stroke-width="0.2" stroke-dasharray="5 5">${sheetBox}</g>
+  <g id="CORTE" fill="none" stroke="#ff0000" stroke-width="0.15" stroke-linejoin="round">${cut}</g>
+  <g id="AGUJEROS" fill="none" stroke="#ff0000" stroke-width="0.15">${holes}</g>
+  ${eng ? `<g id="GRABADO">${eng}</g>` : ''}
+  ${ref ? `<g id="REFERENCIA_PLIEGUES" fill="none" stroke="#0000ff" stroke-width="0.15" stroke-dasharray="4 3">${ref}</g>` : ''}
+</svg>`;
+  downloadFile(`plancha-cuero-${W}x${L}cm-laser-1a1.svg`, svg, 'image/svg+xml;charset=utf-8');
+}
+
+document.getElementById('chkPlanDims')?.addEventListener('change', ()=>window.__model && renderPlan(window.__model));
+document.getElementById('chkPlanDeco')?.addEventListener('change', ()=>window.__model && renderPlan(window.__model));
+document.getElementById('btnLaserSvg')?.addEventListener('click', ()=>window.__model && exportLaserSVG(window.__model));
+document.getElementById('btnLaserDxf')?.addEventListener('click', ()=>window.__model && exportLaserDXF(window.__model));
+document.getElementById('btnPlanSvg')?.addEventListener('click', ()=>window.__model && exportPlanSVG(window.__model));
+document.getElementById('btnNestLaserSvg')?.addEventListener('click', ()=>exportNestLaserSVG());
+document.getElementById('btnNestPlanSvg')?.addEventListener('click', ()=>exportNestPlanSVG());
 
 /* ============================================================
    LOOP

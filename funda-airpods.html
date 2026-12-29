@@ -1,0 +1,972 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Funda de cuero para AirPods Pro — modelo paramétrico</title>
+<style>
+  :root{
+    --bg:#f3f0ea; --panel:#fbfaf7; --ink:#2b2520; --muted:#7b7168; --line:#e2dcd2;
+    --accent:#8a4a24; --warn:#a8361f; --ok:#3f6b3a;
+  }
+  *{box-sizing:border-box}
+  html,body{margin:0;height:100%;background:var(--bg);color:var(--ink);
+    font:14px/1.4 -apple-system,BlinkMacSystemFont,"Segoe UI",Roboto,Helvetica,Arial,sans-serif}
+  .app{display:grid;grid-template-columns:330px 1fr;height:100vh}
+  aside{background:var(--panel);border-right:1px solid var(--line);overflow-y:auto;padding:14px 16px 40px}
+  aside h1{font-size:17px;margin:2px 0 2px}
+  aside .sub{color:var(--muted);font-size:12px;margin-bottom:10px}
+  fieldset{border:0;border-top:1px solid var(--line);margin:10px 0 0;padding:10px 0 0}
+  legend{font-weight:600;font-size:12px;letter-spacing:.06em;text-transform:uppercase;color:var(--accent);padding:0 6px 0 0}
+  .row{display:grid;grid-template-columns:132px 1fr 58px;align-items:center;gap:8px;margin:6px 0}
+  .row label{color:#4a423b;font-size:13px}
+  .row .val{text-align:right;font-variant-numeric:tabular-nums;font-size:12px;color:var(--muted)}
+  .row.wide{grid-template-columns:132px 1fr}
+  input[type=range]{width:100%;accent-color:var(--accent)}
+  select{width:100%;padding:4px 6px;border:1px solid var(--line);border-radius:6px;background:#fff;font:inherit;font-size:13px}
+  .swatches{display:flex;flex-wrap:wrap;gap:6px;margin:6px 0 2px}
+  .sw{width:34px;height:34px;border-radius:50%;border:2px solid #fff;box-shadow:0 0 0 1px var(--line);cursor:pointer}
+  .sw.on{box-shadow:0 0 0 2px var(--accent)}
+  main{display:flex;flex-direction:column;min-width:0}
+  .modelbar{display:flex;align-items:center;gap:8px;padding:10px 12px 2px;background:var(--bg);flex-wrap:wrap}
+  .modelbar .lbl{font-size:12px;font-weight:600;letter-spacing:.06em;text-transform:uppercase;color:var(--accent);margin-right:4px}
+  .modelbar button{display:flex;flex-direction:column;align-items:flex-start;border:1px solid var(--line);background:#fff;border-radius:10px;padding:6px 14px;cursor:pointer;font:inherit;color:var(--ink);text-align:left}
+  .modelbar button small{font-size:11.5px;color:var(--muted)}
+  .modelbar button.on{background:var(--accent);border-color:var(--accent);color:#fff}
+  .modelbar button.on small{color:#f3dfcf}
+  nav{display:flex;gap:2px;padding:8px 12px 0;border-bottom:1px solid var(--line);background:var(--bg)}
+  nav button{border:1px solid transparent;border-bottom:0;background:none;padding:8px 14px;border-radius:8px 8px 0 0;cursor:pointer;font:inherit;color:var(--muted)}
+  nav button.on{background:var(--panel);border-color:var(--line);color:var(--ink);font-weight:600;margin-bottom:-1px}
+  .tab{flex:1;min-height:0;display:none;position:relative}
+  .tab.on{display:block}
+  #view3d canvas{display:block;width:100%;height:100%}
+  .viewbtns{position:absolute;top:12px;left:12px;display:flex;gap:6px;flex-wrap:wrap;max-width:60%}
+  .viewbtns button{background:rgba(255,255,255,.92);border:1px solid var(--line);border-radius:999px;padding:6px 12px;cursor:pointer;font:inherit;font-size:13px}
+  .viewbtns button.on{background:var(--accent);color:#fff;border-color:var(--accent)}
+  #info{position:absolute;right:12px;top:12px;width:302px;background:rgba(255,255,255,.94);border:1px solid var(--line);border-radius:10px;padding:10px 12px;font-size:12.5px}
+  #info h3{margin:0 0 6px;font-size:13px;cursor:pointer}
+  #info.min > :not(h3){display:none}
+  #info ul{margin:0;padding-left:16px}
+  #info li{margin:2px 0}
+  #info .warn{color:var(--warn);font-weight:600}
+  #info .okk{color:var(--ok)}
+  .hint{position:absolute;left:12px;bottom:10px;color:var(--muted);font-size:12px;background:rgba(243,240,234,.8);padding:2px 6px;border-radius:4px}
+  #plan,#build{overflow:auto;background:var(--panel)}
+  .pad{padding:18px 22px 40px;max-width:1150px}
+  .pad h2{font-size:18px;margin:0 0 4px}
+  .pad h3{font-size:14px;color:var(--accent);margin:18px 0 6px}
+  .pad p.lead{color:var(--muted);margin:0 0 14px}
+  #planSvg svg{width:100%;height:auto;background:#fff;border:1px solid var(--line);border-radius:8px}
+  table.cut{border-collapse:collapse;margin-top:14px;font-size:13px}
+  table.cut td,table.cut th{border-bottom:1px solid var(--line);padding:6px 14px 6px 0;text-align:left;vertical-align:top}
+  table.cut th{font-size:11px;text-transform:uppercase;letter-spacing:.05em;color:var(--muted)}
+  .pbtn{background:var(--accent);color:#fff;border:0;border-radius:6px;padding:6px 12px;cursor:pointer;font:inherit;font-size:13px}
+  .pbtn.sec{background:#fff;color:var(--ink);border:1px solid var(--line)}
+  .pbtn.sec:hover{border-color:var(--accent);color:var(--accent)}
+  .pbtn.laser{background:#2b2520;color:#fff}
+  .pbtn.laser:hover{background:#433930}
+  .btnrow{display:flex;flex-wrap:wrap;gap:8px;align-items:center;margin-top:14px}
+  .planctl{display:flex;flex-wrap:wrap;gap:12px 18px;align-items:center;background:#fff;border:1px solid var(--line);border-radius:8px;padding:8px 12px;margin-bottom:10px;font-size:13px}
+  .planctl label{display:flex;align-items:center;gap:6px;cursor:pointer}
+  .laser-note{font-size:12px;color:var(--muted);margin-top:6px}
+  .card{background:#fff;border:1px solid var(--line);border-radius:8px;padding:12px 16px;margin-top:12px}
+  .card h4{margin:0 0 6px;font-size:13.5px;color:var(--accent)}
+  .card ol{margin:0;padding-left:18px} .card ol li{margin:5px 0}
+  .card ul{margin:0;padding-left:18px} .card ul li{margin:3px 0}
+  .badge{display:inline-block;padding:1px 6px;border-radius:4px;font-size:11px;font-weight:600}
+  .badge.hole{background:#e3eff7;color:#1d5e8a}
+  .badge.fold{background:#f5ebe2;color:#8a4a24}
+  .badge.cut{background:#f7e4de;color:#a8361f}
+  @media print{
+    .app{display:block} aside,nav,.modelbar,.noprint{display:none!important}
+    .tab{display:none!important} #plan{display:block!important;overflow:visible}
+  }
+</style>
+<script type="importmap">
+{"imports":{
+  "three":"https://cdn.jsdelivr.net/npm/three@0.170.0/build/three.module.js",
+  "three/addons/":"https://cdn.jsdelivr.net/npm/three@0.170.0/examples/jsm/"
+}}
+</script>
+</head>
+<body>
+<div class="app">
+  <aside>
+    <h1>Funda de cuero para AirPods</h1>
+    <div class="sub">Modelo paramétrico · todas las medidas en mm</div>
+    <div id="controls"></div>
+    <fieldset><legend>Guardado</legend>
+      <button class="pbtn" id="reset" style="background:#9b8f84">Volver a las medidas de fábrica</button>
+    </fieldset>
+  </aside>
+  <main>
+    <div class="modelbar" id="modelbar"></div>
+    <nav>
+      <button data-tab="view3d" class="on">Modelo 3D</button>
+      <button data-tab="plan">Plano y corte</button>
+      <button data-tab="build">Montaje</button>
+    </nav>
+    <section class="tab on" id="view3d">
+      <div class="viewbtns" id="viewbtns"></div>
+      <div id="info"></div>
+      <div class="hint">Arrastrá para girar · rueda para acercar</div>
+    </section>
+    <section class="tab" id="plan"><div class="pad">
+      <h2>Plano técnico y piezas de corte</h2>
+      <p class="lead">Escala 1:1 en milímetros. Rojo = corte, azul = agujeros de costura y broche, marrón = líneas de pliegue (no se cortan).</p>
+      <div class="planctl noprint" id="planCtl">
+        <label><input type="checkbox" id="chkDims" checked> Mostrar cotas</label>
+        <label><input type="checkbox" id="chkHoles" checked> Mostrar agujeros de costura</label>
+        <label><input type="checkbox" id="chkFoldLaser"> Incluir líneas de pliegue en el SVG láser (solo referencia)</label>
+      </div>
+      <div id="planSvg"></div>
+      <div class="btnrow noprint">
+        <button class="pbtn laser" id="btnLaser">⬇ Exportar SVG 1:1 para láser (mm)</button>
+        <button class="pbtn sec" id="btnPlan">⬇ Descargar plano con cotas (SVG)</button>
+        <button class="pbtn sec" id="btnPrint">Imprimir plano</button>
+      </div>
+      <p class="laser-note">El SVG láser sale con las capas <b>CORTE</b> y <b>AGUJEROS</b> separadas, trazo 0.15 mm, sin cotas ni texto. Si vas a coser a mano, los agujeros de 1.2 mm son guía de punzón: conviene marcarlos y después abrirlos con la lezna.</p>
+      <div id="cutlist"></div>
+    </div></section>
+    <section class="tab" id="build"><div class="pad">
+      <h2>Montaje</h2>
+      <p class="lead">Funda sin forro, cuero al natural, costura a mano con punto de silla.</p>
+      <div id="buildtext"></div>
+    </div></section>
+  </main>
+</div>
+
+<script type="module">
+import * as THREE from 'three';
+import { OrbitControls } from 'three/addons/controls/OrbitControls.js';
+import { RoomEnvironment } from 'three/addons/environments/RoomEnvironment.js';
+
+/* ───────────────────────── datos del dispositivo ─────────────────────────
+   Medidas oficiales de Apple del estuche de carga (alto × ancho × fondo).   */
+const DEVICES = {
+  pro2: { name:'AirPods Pro (2.ª gen)', sub:'estuche MagSafe USB‑C', W:60.6, H:45.2, D:21.7, g:50.8 },
+  pro3: { name:'AirPods Pro 3',         sub:'estuche MagSafe',       W:62.2, H:47.2, D:21.8, g:52.9 },
+};
+
+const MODELS = {
+  1:{ name:'Modelo 1 · Sobre plegado', sub:'1 pieza, 2 costuras, solapa con broche' },
+  2:{ name:'Modelo 2 · Banda y base',  sub:'2 piezas, base ovalada, más estructura' },
+};
+
+const LEATHERS = [
+  ['#8d5a33','Avellana'], ['#6d4226','Cuero curtido'], ['#4a2c1d','Chocolate'],
+  ['#2f2a27','Negro grafito'], ['#a9784c','Natural claro'], ['#7d2f2a','Burdeos'],
+];
+const THREADS = [['#e8ded0','Crudo'],['#2b2520','Negro'],['#b5873f','Mostaza']];
+
+/* ───────────────────────── parámetros ───────────────────────── */
+const SPEC = [
+  { g:'Dispositivo', items:[
+    { k:'device', t:'select', label:'Estuche', opts:Object.entries(DEVICES).map(([k,v])=>[k,v.name]) },
+    { k:'W', t:'range', label:'Ancho del estuche', min:40, max:80, step:0.1, unit:'mm' },
+    { k:'H', t:'range', label:'Alto del estuche',  min:30, max:70, step:0.1, unit:'mm' },
+    { k:'D', t:'range', label:'Fondo del estuche', min:12, max:35, step:0.1, unit:'mm' },
+  ]},
+  { g:'Cuero y holgura', items:[
+    { k:'t', t:'range', label:'Grosor del cuero', min:1.0, max:3.5, step:0.1, unit:'mm' },
+    { k:'e', t:'range', label:'Holgura interior',  min:0,  max:5,   step:0.1, unit:'mm' },
+    { k:'r', t:'range', label:'Radio de esquina',  min:4,  max:16,  step:0.5, unit:'mm' },
+  ]},
+  { g:'Funda', items:[
+    { k:'hWall', t:'range', label:'Alto de la pared', min:28, max:62, step:0.5, unit:'mm' },
+    { k:'flapL', t:'range', label:'Largo de solapa',  min:0,  max:70, step:1,   unit:'mm' },
+    { k:'wFlap', t:'range', label:'Ancho de solapa',  min:30, max:80, step:1,   unit:'mm' },
+    { k:'snap',  t:'range', label:'Broche desde punta', min:6, max:24, step:0.5, unit:'mm' },
+  ]},
+  { g:'Costura', items:[
+    { k:'sa',   t:'range', label:'Margen de costura', min:2.5, max:7, step:0.5, unit:'mm' },
+    { k:'pitch',t:'range', label:'Paso de puntada',   min:3,   max:8, step:0.5, unit:'mm' },
+    { k:'hole', t:'range', label:'Ø agujero',         min:0.8, max:2.5, step:0.1, unit:'mm' },
+  ]},
+];
+
+function defaults(dev='pro2'){
+  const d = DEVICES[dev];
+  return { model:1, device:dev, W:d.W, H:d.H, D:d.D,
+    t:2.0, e:1.6, r:10.5,
+    hWall:Math.round((d.H+5)*2)/2, flapL:50, wFlap:Math.round(d.W+4), snap:12,
+    sa:4, pitch:5, hole:1.2,
+    leather:0, thread:0, view:'closed' };
+}
+let M = defaults();
+
+/* ───────────────────────── geometría derivada ─────────────────────────
+   La tira se pliega formando un tubo aplastado. El perímetro de la fibra
+   neutra se mantiene constante a cualquier altura: por eso, cuando el
+   fondo se pellizca, el ancho crece. De ahí sale el ancho de la tira.     */
+function geo(){
+  const Wi = M.W + M.e, Di = M.D + M.e;        // hueco interior libre
+  const wm = Wi + M.t,  dm = Di + M.t;         // fibra neutra del cuero
+  const rmax = Math.min(M.r, dm/2 - 0.01);
+  const P2 = (wm - 2*rmax) + (dm - 2*rmax) + Math.PI*rmax;   // semiperímetro
+  return { Wi, Di, wm, dm, rmax, P2, P:2*P2, dmin: M.t + 0.6 };
+}
+function sectionAt(g, dd){
+  const r = Math.min(g.rmax, dd/2);
+  return { w: g.P2 - dd + 4*r - Math.PI*r, d: dd, r };
+}
+/* punto del contorno por longitud de arco; s=0 → costura derecha,
+   s=L/2 → costura izquierda. Devuelve punto y normal exterior. */
+function loopPt(sec, s){
+  const { w, d, r } = sec;
+  const sx = w/2 - r, sz = d/2 - r;
+  const A = (d-2*r)/2, B = Math.PI*r/2, C = w-2*r, Dl = d-2*r;
+  const L = 2*A + 4*B + 2*C + Dl;
+  s = ((s % L) + L) % L;
+  let k = s;
+  if(k <= A)  return { x:w/2, z:k, nx:1, nz:0 };
+  k -= A;
+  if(k <= B){ const a = k/r;              return arcPt(sx, sz, r, a); }
+  k -= B;
+  if(k <= C)  return { x:sx - k, z:d/2, nx:0, nz:1 };
+  k -= C;
+  if(k <= B){ const a = Math.PI/2 + k/r;  return arcPt(-sx, sz, r, a); }
+  k -= B;
+  if(k <= Dl) return { x:-w/2, z:sz - k, nx:-1, nz:0 };
+  k -= Dl;
+  if(k <= B){ const a = Math.PI + k/r;    return arcPt(-sx, -sz, r, a); }
+  k -= B;
+  if(k <= C)  return { x:-sx + k, z:-d/2, nx:0, nz:-1 };
+  k -= C;
+  if(k <= B){ const a = 1.5*Math.PI + k/r;return arcPt(sx, -sz, r, a); }
+  k -= B;
+  return { x:w/2, z:-sz + k, nx:1, nz:0 };
+}
+function arcPt(cx, cz, r, a){
+  const nx = Math.cos(a), nz = Math.sin(a);
+  return { x: cx + r*nx, z: cz + r*nz, nx, nz };
+}
+function loopLen(sec){ return 2*(sec.w - 2*sec.r) + 2*(sec.d - 2*sec.r) + 2*Math.PI*sec.r; }
+
+/* perfil de fondo: el modelo 1 se pellizca, el 2 es recto */
+const PINCH = 5;                       // mm de fondo plegado antes de abrir a fondo pleno
+const LIFT  = ()=> M.model === 2 ? M.t : 3.5;   // a qué altura apoya el estuche
+function ddAt(g, y){
+  if(M.model === 2) return g.dm;
+  const ph = PINCH;
+  const u = Math.min(1, y/ph), e = u*u*(3-2*u);
+  return g.dmin + (g.dm - g.dmin)*e;
+}
+
+/* largo que la solapa gasta en subir 2 mm, doblar dos veces y cruzar el canto */
+function flapOver(g){ const rb = 3.2; return 2 + Math.PI*rb + Math.max(0, g.dm - 2*rb); }
+
+/* trayecto de la solapa en el plano YZ (sube por detrás, cruza arriba, baja al frente) */
+function flapPath(g){
+  const rise = 2, rb = 3.2;
+  const segs = [];
+  if(M.view === 'open'){
+    segs.push({ type:'line', len:M.flapL, dir:[1, -0.12] });
+  } else {
+    const down = Math.max(0, M.flapL - (rise + Math.PI*rb + (g.dm - 2*rb)));
+    segs.push({ type:'line', len:rise, dir:[1,0] });
+    segs.push({ type:'arc',  len:Math.PI*rb/2, r:rb, turn:+1 });
+    segs.push({ type:'line', len:Math.max(0, g.dm - 2*rb), dir:[0,1] });
+    segs.push({ type:'arc',  len:Math.PI*rb/2, r:rb, turn:+1 });
+    segs.push({ type:'line', len:down, dir:[-1,0] });
+  }
+  // muestreo: devuelve función a → {y,z,ny,nz}
+  const N = 160, pts = [];
+  let y = M.hWall, z = -g.dm/2, dy = segs[0].dir ? segs[0].dir[0] : 1, dz = segs[0].dir ? segs[0].dir[1] : 0;
+  { const n = Math.hypot(dy,dz) || 1; dy/=n; dz/=n; }
+  const total = segs.reduce((a,s)=>a+s.len, 0) || 1;
+  const step = total/N;
+  let si = 0, sdone = 0;
+  pts.push({ y, z, ny:dz, nz:-dy });
+  for(let i=1;i<=N;i++){
+    let move = step;
+    while(move > 1e-9 && si < segs.length){
+      const s = segs[si], left = s.len - sdone;
+      const take = Math.min(move, left);
+      if(s.type === 'line'){ y += dy*take; z += dz*take; }
+      else {
+        const a = take/s.r * s.turn;
+        const ca = Math.cos(a), sa2 = Math.sin(a);
+        // centro de curvatura a la izquierda del avance (hacia +z cuando subimos)
+        const cy = y - dz*s.r*s.turn, cz = z + dy*s.r*s.turn;
+        const vy = y - cy, vz = z - cz;
+        y = cy + vy*ca - vz*sa2; z = cz + vy*sa2 + vz*ca;
+        const ndy = dy*ca - dz*sa2, ndz = dy*sa2 + dz*ca;
+        dy = ndy; dz = ndz;
+      }
+      sdone += take; move -= take;
+      if(sdone >= s.len - 1e-9){ si++; sdone = 0; if(segs[si] && segs[si].dir){ let [a,b] = segs[si].dir; const n = Math.hypot(a,b)||1; dy = a/n; dz = b/n; } }
+    }
+    pts.push({ y, z, ny:dz, nz:-dy });
+  }
+  return { pts, total, at(a){ const f = Math.max(0, Math.min(1, a/this.total))*N; const i = Math.min(N-1, Math.floor(f)), u = f-i;
+    const p = this.pts[i], q = this.pts[i+1] || p;
+    return { y:p.y+(q.y-p.y)*u, z:p.z+(q.z-p.z)*u, ny:p.ny+(q.ny-p.ny)*u, nz:p.nz+(q.nz-p.nz)*u }; } };
+}
+
+/* ───────────────────────── malla: lámina con espesor ───────────────────────── */
+function thickSheet(fn, nu, nv, periodic, uvScale){
+  const NU = periodic ? nu : nu+1, NV = nv+1;
+  const pos = [], uv = [], idx = [];
+  for(let l=0;l<2;l++){
+    const off = l===0 ? +1 : -1;
+    for(let j=0;j<NV;j++){
+      for(let i=0;i<NU;i++){
+        const u = i/nu, v = j/nv;
+        const p = fn(u, v, off);
+        pos.push(p[0], p[1], p[2]);
+        uv.push(u*uvScale[0], v*uvScale[1]);
+      }
+    }
+  }
+  const vid = (l,i,j)=> l*NU*NV + j*NU + (periodic ? (i % nu) : Math.min(i, NU-1));
+  const iMax = periodic ? nu : nu;
+  for(let l=0;l<2;l++) for(let j=0;j<nv;j++) for(let i=0;i<iMax;i++){
+    const a = vid(l,i,j), b = vid(l,i+1,j), c = vid(l,i+1,j+1), d = vid(l,i,j+1);
+    if(l===0) idx.push(a,b,c, a,c,d); else idx.push(a,c,b, a,d,c);
+  }
+  for(const j of [0, nv]) for(let i=0;i<iMax;i++){
+    const a = vid(0,i,j), b = vid(0,i+1,j), c = vid(1,i+1,j), d = vid(1,i,j);
+    if(j===0) idx.push(a,b,c, a,c,d); else idx.push(a,c,b, a,d,c);
+  }
+  if(!periodic) for(const i of [0, nu]) for(let j=0;j<nv;j++){
+    const a = vid(0,i,j), b = vid(0,i,j+1), c = vid(1,i,j+1), d = vid(1,i,j);
+    idx.push(a,b,c, a,c,d);
+  }
+  const gm = new THREE.BufferGeometry();
+  gm.setAttribute('position', new THREE.Float32BufferAttribute(pos, 3));
+  gm.setAttribute('uv', new THREE.Float32BufferAttribute(uv, 2));
+  gm.setIndex(idx); gm.computeVertexNormals();
+  return gm;
+}
+
+/* ───────────────────────── escena ───────────────────────── */
+const host = document.getElementById('view3d');
+const renderer = new THREE.WebGLRenderer({ antialias:true, preserveDrawingBuffer:true });
+renderer.setPixelRatio(Math.min(devicePixelRatio, 2));
+renderer.shadowMap.enabled = true; renderer.shadowMap.type = THREE.PCFSoftShadowMap;
+renderer.toneMapping = THREE.ACESFilmicToneMapping; renderer.toneMappingExposure = 1.05;
+host.appendChild(renderer.domElement);
+
+const scene = new THREE.Scene(); scene.background = new THREE.Color('#efebe4');
+const pmrem = new THREE.PMREMGenerator(renderer);
+scene.environment = pmrem.fromScene(new RoomEnvironment(), 0.04).texture;
+
+const camera = new THREE.PerspectiveCamera(32, 1, 1, 2000);
+camera.position.set(100, 86, 142);
+const controls = new OrbitControls(camera, renderer.domElement);
+controls.target.set(0, 24, 0); controls.enableDamping = true; controls.minDistance = 70; controls.maxDistance = 520;
+
+const key = new THREE.DirectionalLight(0xfff3e4, 2.3); key.position.set(-90, 190, 110); key.castShadow = true;
+key.shadow.mapSize.set(2048, 2048);
+const sc = key.shadow.camera; sc.left = -160; sc.right = 160; sc.top = 160; sc.bottom = -160; sc.near = 20; sc.far = 480;
+scene.add(key);
+scene.add(new THREE.DirectionalLight(0xdfe9ff, 0.5).translateX(120).translateY(80).translateZ(-120));
+scene.add(new THREE.HemisphereLight(0xffffff, 0xd8cfc2, 0.75));
+
+function rng(seed){ let s = seed>>>0; return ()=> (s = (s*1664525 + 1013904223)>>>0) / 4294967296; }
+function tableTex(){
+  const c = document.createElement('canvas'); c.width = c.height = 1024; const x = c.getContext('2d');
+  x.fillStyle = '#d9cfc0'; x.fillRect(0,0,1024,1024);
+  const r = rng(21);
+  for(let i=0;i<2600;i++){ x.globalAlpha = .035 + r()*.05; x.fillStyle = r()>.5 ? '#fff' : '#9b8a74';
+    x.fillRect(r()*1024, r()*1024, 120+r()*260, 1+r()*2); }
+  const t = new THREE.CanvasTexture(c); t.wrapS = t.wrapT = THREE.RepeatWrapping; t.repeat.set(4,4);
+  t.colorSpace = THREE.SRGBColorSpace; t.anisotropy = 8; return t;
+}
+const table = new THREE.Mesh(new THREE.PlaneGeometry(900, 900),
+  new THREE.MeshStandardMaterial({ map:tableTex(), roughness:.9 }));
+table.rotation.x = -Math.PI/2; table.position.y = -0.4; table.receiveShadow = true; scene.add(table);
+
+function leatherMaps(){
+  const N = 1024, c = document.createElement('canvas'); c.width = c.height = N;
+  const x = c.getContext('2d'); const r = rng(7);
+  x.fillStyle = '#808080'; x.fillRect(0,0,N,N);
+  for(let i=0;i<22000;i++){
+    const px = r()*N, py = r()*N, rad = 1 + r()*4.2;
+    x.globalAlpha = .05 + r()*.14;
+    x.fillStyle = r() > .5 ? '#ffffff' : '#000000';
+    x.beginPath(); x.arc(px, py, rad, 0, 6.2832); x.fill();
+  }
+  x.globalAlpha = 1;
+  const bump = new THREE.CanvasTexture(c);
+  bump.wrapS = bump.wrapT = THREE.RepeatWrapping; bump.anisotropy = 8;
+  const c2 = document.createElement('canvas'); c2.width = c2.height = 512;
+  const y = c2.getContext('2d'); const r2 = rng(13);
+  y.fillStyle = '#b4b4b4'; y.fillRect(0,0,512,512);
+  for(let i=0;i<4000;i++){ y.globalAlpha = .07 + r2()*.2; y.fillStyle = r2()>.45 ? '#ffffff' : '#6a6a6a';
+    y.beginPath(); y.arc(r2()*512, r2()*512, 1+r2()*6, 0, 6.2832); y.fill(); }
+  const rough = new THREE.CanvasTexture(c2);
+  rough.wrapS = rough.wrapT = THREE.RepeatWrapping;
+  return { bump, rough };
+}
+const LM = leatherMaps();
+const leatherMat = new THREE.MeshPhysicalMaterial({
+  color: LEATHERS[0][0], roughness: .72, metalness: 0, clearcoat: .22, clearcoatRoughness: .55,
+  bumpMap: LM.bump, bumpScale: .55, roughnessMap: LM.rough, side: THREE.DoubleSide,
+});
+const threadMat = new THREE.MeshStandardMaterial({ color: THREADS[0][0], roughness: .85 });
+const brassMat  = new THREE.MeshStandardMaterial({ color: '#c8a35a', roughness: .32, metalness: .95 });
+const caseMat   = new THREE.MeshPhysicalMaterial({ color:'#f2f2f1', roughness:.38, clearcoat:.6, clearcoatRoughness:.3 });
+const caseDark  = new THREE.MeshStandardMaterial({ color:'#cfcfcd', roughness:.5 });
+
+const root = new THREE.Group(); scene.add(root);
+
+function roundedShape(w, h, r){
+  const s = new THREE.Shape();
+  const x = -w/2, y = -h/2;
+  s.moveTo(x + r, y);
+  s.lineTo(x + w - r, y); s.quadraticCurveTo(x + w, y, x + w, y + r);
+  s.lineTo(x + w, y + h - r); s.quadraticCurveTo(x + w, y + h, x + w - r, y + h);
+  s.lineTo(x + r, y + h); s.quadraticCurveTo(x, y + h, x, y + h - r);
+  s.lineTo(x, y + r); s.quadraticCurveTo(x, y, x + r, y);
+  return s;
+}
+
+function clearGroup(g){
+  g.traverse(o=>{ if(o.geometry) o.geometry.dispose(); });
+  g.clear();
+}
+
+function build(){
+  clearGroup(root);
+  const g = geo();
+  leatherMat.color.set(LEATHERS[M.leather][0]);
+  threadMat.color.set(THREADS[M.thread][0]);
+  const rep = [Math.max(1, g.P/28), Math.max(1, M.hWall/28)];
+  LM.bump.repeat.set(rep[0], rep[1]); LM.rough.repeat.set(rep[0], rep[1]);
+
+  /* ---- el estuche ---- */
+  const bev = 3.4;
+  const caseG = new THREE.ExtrudeGeometry(roundedShape(M.W - 2*bev, M.H - 2*bev, 7),
+    { depth: M.D - 2*bev, bevelEnabled:true, bevelSize:bev, bevelThickness:bev, bevelSegments:6, curveSegments:18 });
+  caseG.translate(0, 0, -(M.D - 2*bev)/2);
+  const caseMesh = new THREE.Mesh(caseG, caseMat);
+  caseMesh.position.y = M.H/2 + LIFT();
+  caseMesh.castShadow = true; caseMesh.name = 'case';
+  root.add(caseMesh);
+  const hinge = new THREE.Mesh(new THREE.BoxGeometry(M.W*0.62, 0.5, 0.9), caseDark);
+  hinge.position.set(0, caseMesh.position.y + M.H/2 - 0.1, -M.D/2 + 1.2);
+  root.add(hinge);
+  const led = new THREE.Mesh(new THREE.CircleGeometry(1.5, 20), caseDark);
+  led.position.set(0, caseMesh.position.y, M.D/2 + 0.05); root.add(led);
+
+  if(M.view === 'case') { frameAll(); return; }
+
+  /* ---- cuerpo ---- */
+  const nu = 120, nv = 44, h = M.t/2;
+  const body = new THREE.Mesh(thickSheet((u, v, off)=>{
+    const y = v*M.hWall;
+    const sec = sectionAt(g, ddAt(g, y));
+    const L = loopLen(sec);
+    const p = loopPt(sec, u*L);
+    return [p.x + p.nx*h*off, y, p.z + p.nz*h*off];
+  }, nu, nv, true, [g.P/28, M.hWall/28]), leatherMat);
+  body.castShadow = true; body.receiveShadow = true; root.add(body);
+
+  /* ---- base del modelo 2 ---- */
+  if(M.model === 2){
+    const sec = sectionAt(g, g.dm);
+    const baseShape = new THREE.Shape();
+    const L = loopLen(sec), NB = 120;
+    for(let i=0;i<=NB;i++){ const p = loopPt(sec, i/NB*L);
+      const px = p.x + p.nx*h, pz = p.z + p.nz*h;
+      i ? baseShape.lineTo(px, pz) : baseShape.moveTo(px, pz); }
+    const baseG = new THREE.ExtrudeGeometry(baseShape, { depth:M.t, bevelEnabled:false, curveSegments:4 });
+    baseG.rotateX(Math.PI/2); baseG.translate(0, M.t, 0);
+    const base = new THREE.Mesh(baseG, leatherMat);
+    base.castShadow = true; base.receiveShadow = true; root.add(base);
+    body.position.y = M.t;
+  }
+
+  /* ---- solapa ---- */
+  if(M.flapL > 4){
+    const path = flapPath(g);
+    const secTop = sectionAt(g, ddAt(g, M.hWall));
+    const Ltop = loopLen(secTop);
+    const yTop = M.hWall + (M.model===2 ? M.t : 0);
+    const flapW = a=>{
+      const taper = Math.min(14, M.flapL*0.3);
+      let w = a < taper ? g.P2 + (M.wFlap - g.P2)*(a/taper) : M.wFlap;
+      const cap = Math.min(M.wFlap/2, 13);
+      if(a > M.flapL - cap){ const k = (a - (M.flapL - cap))/cap; w *= Math.sqrt(Math.max(0, 1 - k*k)); }
+      return w;
+    };
+    const flap = new THREE.Mesh(thickSheet((u, v, off)=>{
+      const a = v*M.flapL;
+      const pp = path.at(a);
+      const b = Math.min(1, a/9), eb = b*b*(3-2*b);
+      const arc = loopPt(secTop, Ltop/2 + u*Ltop/2);
+      const dy = pp.y - M.hWall, dz = pp.z + g.dm/2;
+      const ax = arc.x + arc.nx*h*off, ay = yTop + dy, az = arc.z + arc.nz*h*off + dz;
+      const w = flapW(a);
+      const fx = (u - 0.5)*w;
+      const fy = pp.y + pp.ny*h*off + (M.model===2 ? M.t : 0);
+      const fz = pp.z + pp.nz*h*off;
+      return [ax + (fx-ax)*eb, ay + (fy-ay)*eb, az + (fz-az)*eb];
+    }, 70, 56, false, [M.wFlap/28, M.flapL/28]), leatherMat);
+    flap.castShadow = true; root.add(flap);
+
+    /* broche */
+    if(M.view !== 'open'){
+      const tip = path.at(Math.max(0, M.flapL - M.snap));
+      const cap1 = new THREE.Mesh(new THREE.CylinderGeometry(4.2, 4.6, 1.5, 28), brassMat);
+      cap1.position.set(0, tip.y + tip.ny*(h+0.9) + (M.model===2?M.t:0), tip.z + tip.nz*(h+0.9));
+      cap1.quaternion.setFromUnitVectors(new THREE.Vector3(0,1,0),
+        new THREE.Vector3(0, tip.ny, tip.nz).normalize());
+      root.add(cap1);
+    } else {
+      const secF = sectionAt(g, ddAt(g, M.hWall - M.snap - 4));
+      const cap2 = new THREE.Mesh(new THREE.CylinderGeometry(4.2, 4.6, 1.5, 28), brassMat);
+      cap2.position.set(0, M.hWall - M.snap - 4 + (M.model===2?M.t:0), secF.d/2 + h + 0.8);
+      cap2.rotation.x = Math.PI/2; root.add(cap2);
+    }
+  }
+
+  /* ---- costuras ---- */
+  const dashes = [];
+  const pushDash = (x, y, z, nx, nz)=>{
+    const m = new THREE.Matrix4();
+    const q = new THREE.Quaternion().setFromUnitVectors(new THREE.Vector3(0,0,1), new THREE.Vector3(nx,0,nz).normalize());
+    m.compose(new THREE.Vector3(x, y, z), q, new THREE.Vector3(1,1,1));
+    dashes.push(m);
+  };
+  const yOff = M.model===2 ? M.t : 0;
+  if(M.model === 1){
+    for(const s0 of [0, 0.5]){
+      for(let y = 3; y <= M.hWall - 2.5; y += M.pitch){
+        const sec = sectionAt(g, ddAt(g, y));
+        const L = loopLen(sec);
+        const p = loopPt(sec, s0*L + (s0 ? 0 : 0));
+        pushDash(p.x + p.nx*(h+0.25), y, p.z + p.nz*(h+0.25), p.nx, p.nz);
+      }
+    }
+  } else {
+    const secB = sectionAt(g, g.dm), LB = loopLen(secB);
+    for(let s = 0; s < LB; s += M.pitch){
+      const p = loopPt(secB, s);
+      pushDash(p.x + p.nx*(h+0.25), M.t + M.sa*0.6, p.z + p.nz*(h+0.25), p.nx, p.nz);
+    }
+    for(let y = M.t + 3; y <= M.hWall + M.t - 2.5; y += M.pitch){
+      const p = loopPt(secB, 0.001);
+      pushDash(p.x + p.nx*(h+0.25), y, p.z + p.nz*(h+0.25), p.nx, p.nz);
+    }
+  }
+  if(dashes.length){
+    const dg = new THREE.BoxGeometry(0.75, M.pitch*0.5, 0.5);
+    const inst = new THREE.InstancedMesh(dg, threadMat, dashes.length);
+    dashes.forEach((m, i)=> inst.setMatrixAt(i, m));
+    inst.instanceMatrix.needsUpdate = true; inst.castShadow = false;
+    root.add(inst);
+  }
+
+  frameAll();
+}
+
+/* reencuadra solo cuando cambia el modelo o la vista: si no, pelearía
+   con el zoom del usuario en cada movimiento de un slider */
+let needFrame = true;
+function frameAll(){
+  if(!needFrame) return;
+  needFrame = false;
+  const box = new THREE.Box3().setFromObject(root);
+  const c = box.getCenter(new THREE.Vector3()), size = box.getSize(new THREE.Vector3());
+  const half = Math.tan(camera.fov*Math.PI/360);
+  const dist = Math.max(size.y/(2*half), size.x/(2*half*Math.max(0.7, camera.aspect)),
+                        size.z/(2*half)) * 1.7;
+  const dir = camera.position.clone().sub(controls.target).normalize();
+  controls.target.copy(c);
+  camera.position.copy(c).add(dir.multiplyScalar(Math.max(dist, 85)));
+  camera.updateProjectionMatrix();
+}
+
+function onResize(){
+  const w = host.clientWidth || 1, h = host.clientHeight || 1;
+  if(Math.abs(w/h - camera.aspect) > 0.2) needFrame = true;
+  renderer.setSize(w, h, false); camera.aspect = w/h; camera.updateProjectionMatrix();
+  frameAll();
+}
+addEventListener('resize', onResize);
+(function loop(){ requestAnimationFrame(loop); controls.update(); renderer.render(scene, camera); })();
+
+/* ───────────────────────── piezas planas ─────────────────────────
+   Cada pieza: outline (path d en mm), agujeros, pliegues, cotas.     */
+function pieces(){
+  const g = geo(), sa = M.sa, out = [];
+  const holesOf = (pts)=> pts.map(([x,y])=>({ x, y, r:M.hole/2 }));
+
+  if(M.model === 1){
+    const Wc = g.P2 + 2*sa;                    // ancho de corte
+    const hinge = 2*M.hWall;                   // donde empieza la solapa
+    const Ltot = hinge + M.flapL;
+    const taper = Math.min(14, Math.max(4, M.flapL*0.3));
+    const cap = Math.min(M.wFlap/2, 13);
+    const rc = 4;
+    let d = `M ${-Wc/2+rc} 0 L ${Wc/2-rc} 0 A ${rc} ${rc} 0 0 1 ${Wc/2} ${rc} L ${Wc/2} ${hinge}`;
+    if(M.flapL > 4){
+      d += ` L ${M.wFlap/2} ${hinge+taper} L ${M.wFlap/2} ${Ltot-cap}`
+        +  ` A ${M.wFlap/2} ${cap} 0 0 1 ${-M.wFlap/2} ${Ltot-cap}`
+        +  ` L ${-M.wFlap/2} ${hinge+taper} L ${-Wc/2} ${hinge}`;
+    } else { d += ` L ${-Wc/2} ${hinge}`; }
+    d += ` L ${-Wc/2} ${rc} A ${rc} ${rc} 0 0 1 ${-Wc/2+rc} 0 Z`;
+
+    const hp = [];
+    const n = Math.max(2, Math.round((hinge - 6)/M.pitch));
+    for(let i=0;i<=n;i++){ const y = 3 + i*(hinge-6)/n; hp.push([ g.P2/2, y], [-g.P2/2, y]); }
+    const over = flapOver(g);              // lo que consume subir y cruzar el canto superior
+    const frontY = (M.flapL - M.snap) - over;   // dónde cae el broche sobre el frente
+    const snaps = [];
+    if(M.flapL > 4) snaps.push(
+      { x:0, y:Ltot - M.snap, r:2.1, kind:'broche hembra (solapa)' },
+      { x:0, y:Math.max(3, frontY), r:2.1, kind:'broche macho (frente)' });
+    out.push({
+      id:'A', name:'Tira principal', d, w:Wc, h:Ltot,
+      holes: holesOf(hp), snaps,
+      folds: [ `M ${-Wc/2} ${M.hWall} L ${Wc/2} ${M.hWall}`,
+               M.flapL > 4 ? `M ${-Wc/2} ${hinge} L ${Wc/2} ${hinge}` : '' ].filter(Boolean),
+      notes: [`pliegue del fondo a ${fmt(M.hWall)} mm`, M.flapL>4?`bisagra de solapa a ${fmt(hinge)} mm`:''].filter(Boolean),
+      dims: [
+        { type:'h', y:-9, x1:-Wc/2, x2:Wc/2, label:`${fmt(Wc)} ancho de corte` },
+        { type:'h', y:-20, x1:-g.P2/2, x2:g.P2/2, label:`${fmt(g.P2)} entre costuras`, col:'#1d5e8a' },
+        { type:'v', x:Wc/2+10, y1:0, y2:Ltot, label:`${fmt(Ltot)} total` },
+        { type:'v', x:Wc/2+46, y1:0, y2:M.hWall, label:`${fmt(M.hWall)} frente` },
+        { type:'v', x:Wc/2+46, y1:M.hWall, y2:hinge, label:`${fmt(M.hWall)} dorso` },
+        ...(M.flapL>4 ? [{ type:'v', x:Wc/2+46, y1:hinge, y2:Ltot, label:`${fmt(M.flapL)} solapa` },
+                         { type:'h', y:Ltot+10, x1:-M.wFlap/2, x2:M.wFlap/2, label:`${fmt(M.wFlap)} solapa` }] : []),
+      ],
+    });
+  } else {
+    const sec = sectionAt(g, g.dm), Lp = loopLen(sec);
+    const Lb = Lp + 2*sa, Hb = M.hWall + sa;
+    const backC = Lp*0.75;                       // centro del dorso sobre la banda
+    const taper = Math.min(12, Math.max(4, M.flapL*0.3));
+    const cap = Math.min(M.wFlap/2, 13);
+    const xb = sa + backC;                       // x del centro del dorso (origen en el borde izq.)
+    let d = `M 0 0 L ${Lb} 0 L ${Lb} ${Hb}`;
+    if(M.flapL > 4){
+      d += ` L ${xb + M.wFlap/2 + taper} ${Hb} L ${xb + M.wFlap/2} ${Hb + taper}`
+        +  ` L ${xb + M.wFlap/2} ${Hb + M.flapL - cap}`
+        +  ` A ${M.wFlap/2} ${cap} 0 0 1 ${xb - M.wFlap/2} ${Hb + M.flapL - cap}`
+        +  ` L ${xb - M.wFlap/2} ${Hb + taper} L ${xb - M.wFlap/2 - taper} ${Hb}`;
+    }
+    d += ` L 0 ${Hb} Z`;
+    const hp = [];
+    const nB = Math.max(4, Math.round(Lp/M.pitch));
+    for(let i=0;i<=nB;i++) hp.push([ sa + i*Lp/nB, sa ]);            // unión con la base
+    const nV = Math.max(2, Math.round((M.hWall - 6)/M.pitch));
+    for(let i=0;i<=nV;i++){ const y = sa + 3 + i*(M.hWall-6)/nV; hp.push([sa, y], [Lb - sa, y]); }
+    out.push({
+      id:'A', name:'Banda lateral', d, w:Lb, h:Hb + (M.flapL>4?M.flapL:0),
+      holes: holesOf(hp),
+      snaps: M.flapL>4 ? [
+        { x:xb, y:Hb + M.flapL - M.snap, r:2.1, kind:'broche hembra (solapa)' },
+        { x:sa + Lp*0.25, y:Math.min(Hb - 3, Hb - ((M.flapL - M.snap) - flapOver(g))), r:2.1, kind:'broche macho (frente)' },
+      ] : [],
+      folds: [`M ${sa} 0 L ${sa} ${Hb}`, `M ${Lb-sa} 0 L ${Lb-sa} ${Hb}`,
+              M.flapL>4 ? `M ${xb - M.wFlap/2 - taper} ${Hb} L ${xb + M.wFlap/2 + taper} ${Hb}` : ''].filter(Boolean),
+      notes: [`costura vertical: solapar los dos extremos ${fmt(sa)} mm`],
+      dims: [
+        { type:'h', y:-9, x1:0, x2:Lb, label:`${fmt(Lb)} largo de banda` },
+        { type:'h', y:-20, x1:sa, x2:Lb-sa, label:`${fmt(Lp)} perímetro cosido`, col:'#1d5e8a' },
+        { type:'v', x:Lb+10, y1:0, y2:Hb, label:`${fmt(Hb)} alto` },
+        ...(M.flapL>4 ? [{ type:'v', x:Lb+46, y1:Hb, y2:Hb+M.flapL, label:`${fmt(M.flapL)} solapa` }] : []),
+      ],
+    });
+    // base
+    let bd = '';
+    const NB2 = 140;
+    for(let i=0;i<=NB2;i++){ const p = loopPt(sec, i/NB2*Lp);
+      const px = p.x + p.nx*sa, py = p.z + p.nz*sa;
+      bd += (i ? ' L ' : 'M ') + fmt(px, 2) + ' ' + fmt(py, 2); }
+    bd += ' Z';
+    const bh = [];
+    for(let i=0;i<nB;i++){ const p = loopPt(sec, i*Lp/nB); bh.push([p.x, p.z]); }
+    let guide = '';
+    for(let i=0;i<=NB2;i++){ const p = loopPt(sec, i/NB2*Lp);
+      guide += (i ? ' L ' : 'M ') + fmt(p.x, 2) + ' ' + fmt(p.z, 2); }
+    out.push({
+      id:'B', name:'Base ovalada', d:bd, w:sec.w + 2*sa, h:sec.d + 2*sa,
+      holes: holesOf(bh), snaps: [], folds: [guide + ' Z'], centered:true,
+      notes: [`la línea interior es el perímetro cosido (${fmt(Lp)} mm)`],
+      dims: [
+        { type:'h', y:-(sec.d/2) - 9, x1:-(sec.w/2+sa), x2:(sec.w/2+sa), label:`${fmt(sec.w + 2*sa)}` },
+        { type:'v', x:(sec.w/2+sa)+10, y1:-(sec.d/2+sa), y2:(sec.d/2+sa), label:`${fmt(sec.d + 2*sa)}` },
+      ],
+    });
+  }
+  return out;
+}
+const fmt = (v, dp=1)=> (Math.round(v*10**dp)/10**dp).toFixed(dp).replace(/\.0+$/, '');
+
+/* ───────────────────────── plano SVG ───────────────────────── */
+function planSvg(withDims, withHoles){
+  const ps = pieces();
+  const PAD = 46, GAP = 34;
+  let x0 = 0; const placed = [];
+  for(const p of ps){
+    const bb = pieceBox(p);
+    placed.push({ p, ox: x0 - bb.x0, bb });
+    x0 += bb.w + GAP + (withDims ? 82 : 0);
+  }
+  const H = Math.max(...placed.map(q=>q.bb.h));
+  const last = placed[placed.length-1];
+  const W = last.ox + last.bb.w + (withDims ? 82 : 0);
+  let s = `<svg xmlns="http://www.w3.org/2000/svg" viewBox="${-PAD} ${-PAD - 26} ${W + 2*PAD} ${H + 2*PAD + 26}" font-family="ui-sans-serif,system-ui,sans-serif">
+  <defs><marker id="ar" viewBox="0 0 10 10" refX="10" refY="5" markerWidth="5" markerHeight="5" orient="auto-start-reverse"><path d="M0,0 L10,5 L0,10 z" fill="#555"/></marker>
+  <marker id="arB" viewBox="0 0 10 10" refX="10" refY="5" markerWidth="5" markerHeight="5" orient="auto-start-reverse"><path d="M0,0 L10,5 L0,10 z" fill="#1d5e8a"/></marker></defs>`;
+  for(const { p, ox, bb } of placed){
+    // y invertida para que el plano se lea con el frente abajo
+    s += `<g transform="translate(${fmt(ox,2)} ${fmt(H + (p.centered ? bb.y0 : 0),2)}) scale(1 -1)">`;
+    s += `<path d="${p.d}" fill="#f6f1e8" stroke="#ff0000" stroke-width="0.4" stroke-linejoin="round"/>`;
+    for(const f of p.folds) s += `<path d="${f}" fill="none" stroke="#8a4a24" stroke-width="0.35" stroke-dasharray="4 2.5"/>`;
+    if(withHoles) for(const h of p.holes) s += `<circle cx="${fmt(h.x,2)}" cy="${fmt(h.y,2)}" r="${fmt(h.r,2)}" fill="none" stroke="#1d5e8a" stroke-width="0.3"/>`;
+    for(const h of p.snaps) s += `<circle cx="${fmt(h.x,2)}" cy="${fmt(h.y,2)}" r="${fmt(h.r,2)}" fill="none" stroke="#1d5e8a" stroke-width="0.45"/>`
+      + `<circle cx="${fmt(h.x,2)}" cy="${fmt(h.y,2)}" r="4.4" fill="none" stroke="#1d5e8a" stroke-width="0.2" stroke-dasharray="2 1.6"/>`;
+    s += `</g>`;
+    if(withDims) s += dimsOf(p, ox, bb, H);
+    s += `<text x="${fmt(ox + bb.w/2,1)}" y="${fmt(H + 26,1)}" text-anchor="middle" font-size="7" fill="#2b2520" font-weight="600">Pieza ${p.id} · ${p.name} · ${fmt(p.w)} × ${fmt(p.h)} mm</text>`;
+  }
+  return s + `</svg>`;
+}
+function pieceBox(p){
+  if(p.centered) return { x0: -p.w/2, w: p.w, h: p.h, y0: -p.h/2 };
+  return { x0: p.d.includes('M 0 0') ? 0 : -p.w/2, w: p.w, h: p.h, y0: 0 };
+}
+function dimsOf(p, ox, bb, H){
+  let s = '';
+  const ty = H + (p.centered ? bb.y0 : 0);
+  const Y = v => ty - v;
+  const X = v => ox + v;
+  for(const d of p.dims){
+    const col = d.col || '#555', mk = d.col ? 'arB' : 'ar';
+    if(d.type === 'h'){
+      const y = Y(d.y);
+      s += `<line x1="${fmt(X(d.x1),2)}" y1="${fmt(y,2)}" x2="${fmt(X(d.x2),2)}" y2="${fmt(y,2)}" stroke="${col}" stroke-width="0.3" marker-start="url(#${mk})" marker-end="url(#${mk})"/>`
+        + `<text x="${fmt((X(d.x1)+X(d.x2))/2,2)}" y="${fmt(y - 2.5,2)}" text-anchor="middle" font-size="5.5" fill="${col}">${d.label}</text>`;
+    } else {
+      const x = X(d.x);
+      s += `<line x1="${fmt(x,2)}" y1="${fmt(Y(d.y1),2)}" x2="${fmt(x,2)}" y2="${fmt(Y(d.y2),2)}" stroke="${col}" stroke-width="0.3" marker-start="url(#${mk})" marker-end="url(#${mk})"/>`
+        + `<text x="${fmt(x + 2.5,2)}" y="${fmt((Y(d.y1)+Y(d.y2))/2,2)}" font-size="5.5" fill="${col}" dominant-baseline="middle">${d.label}</text>`;
+    }
+  }
+  return s;
+}
+
+/* ───────────────────────── export láser ───────────────────────── */
+function laserSvg(){
+  const ps = pieces(), GAP = 8;
+  let x0 = 0, cut = '', holes = '', fold = '';
+  let maxH = 0;
+  for(const p of ps){
+    const bb = pieceBox(p);
+    const tx = x0 - bb.x0, ty = -(p.centered ? bb.y0 : 0);
+    const gopen = `<g transform="translate(${fmt(tx,3)} ${fmt(ty,3)})">`;
+    cut   += `${gopen}<path d="${p.d}"/></g>`;
+    holes += gopen + p.holes.concat(p.snaps).map(h=>`<circle cx="${fmt(h.x,3)}" cy="${fmt(h.y,3)}" r="${fmt(h.r,3)}"/>`).join('') + `</g>`;
+    fold  += gopen + p.folds.map(f=>`<path d="${f}"/>`).join('') + `</g>`;
+    x0 += bb.w + GAP; maxH = Math.max(maxH, bb.h);
+  }
+  const W = x0 - GAP, H = maxH;
+  return `<?xml version="1.0" encoding="UTF-8"?>
+<svg xmlns="http://www.w3.org/2000/svg" width="${fmt(W,2)}mm" height="${fmt(H,2)}mm" viewBox="0 0 ${fmt(W,2)} ${fmt(H,2)}">
+  <g transform="translate(0 ${fmt(H,2)}) scale(1 -1)">
+  <g id="CORTE" fill="none" stroke="#ff0000" stroke-width="0.15" stroke-linejoin="round">${cut}</g>
+  <g id="AGUJEROS" fill="none" stroke="#ff0000" stroke-width="0.15">${holes}</g>
+  ${document.getElementById('chkFoldLaser').checked ? `<g id="PLIEGUES" fill="none" stroke="#0000ff" stroke-width="0.15" stroke-dasharray="3 2">${fold}</g>` : ''}
+  </g>
+</svg>`;
+}
+function download(name, text, type='image/svg+xml'){
+  const b = new Blob([text], { type });
+  const a = document.createElement('a');
+  a.href = URL.createObjectURL(b); a.download = name; a.click();
+  setTimeout(()=>URL.revokeObjectURL(a.href), 2000);
+}
+
+/* ───────────────────────── UI ───────────────────────── */
+const ctrlEl = document.getElementById('controls');
+function buildControls(){
+  let s = '';
+  for(const grp of SPEC){
+    s += `<fieldset><legend>${grp.g}</legend>`;
+    for(const it of grp.items){
+      if(it.t === 'select'){
+        s += `<div class="row wide"><label>${it.label}</label><select data-k="${it.k}">`
+          + it.opts.map(([v,n])=>`<option value="${v}">${n}</option>`).join('') + `</select></div>`;
+      } else {
+        s += `<div class="row"><label>${it.label}</label>`
+          + `<input type="range" data-k="${it.k}" min="${it.min}" max="${it.max}" step="${it.step}">`
+          + `<span class="val" data-v="${it.k}"></span></div>`;
+      }
+    }
+    s += `</fieldset>`;
+  }
+  s += `<fieldset><legend>Cuero</legend><div class="swatches" id="swL">`
+    + LEATHERS.map(([c,n],i)=>`<div class="sw" data-l="${i}" title="${n}" style="background:${c}"></div>`).join('')
+    + `</div><div class="sub" id="lname"></div></fieldset>`;
+  s += `<fieldset><legend>Hilo</legend><div class="swatches" id="swT">`
+    + THREADS.map(([c,n],i)=>`<div class="sw" data-h="${i}" title="${n}" style="background:${c}"></div>`).join('')
+    + `</div></fieldset>`;
+  ctrlEl.innerHTML = s;
+  ctrlEl.addEventListener('input', e=>{
+    const k = e.target.dataset.k; if(!k) return;
+    if(k === 'device'){ M = Object.assign(defaults(e.target.value), { model:M.model, leather:M.leather, thread:M.thread, view:M.view }); }
+    else M[k] = parseFloat(e.target.value);
+    refresh();
+  });
+  ctrlEl.addEventListener('click', e=>{
+    if(e.target.dataset.l !== undefined){ M.leather = +e.target.dataset.l; refresh(); }
+    if(e.target.dataset.h !== undefined){ M.thread  = +e.target.dataset.h; refresh(); }
+  });
+}
+function syncControls(){
+  ctrlEl.querySelectorAll('[data-k]').forEach(el=>{ el.value = M[el.dataset.k]; });
+  ctrlEl.querySelectorAll('[data-v]').forEach(el=>{ el.textContent = fmt(M[el.dataset.v]); });
+  ctrlEl.querySelectorAll('[data-l]').forEach(el=> el.classList.toggle('on', +el.dataset.l === M.leather));
+  ctrlEl.querySelectorAll('[data-h]').forEach(el=> el.classList.toggle('on', +el.dataset.h === M.thread));
+  document.getElementById('lname').textContent = LEATHERS[M.leather][1];
+}
+
+const mbar = document.getElementById('modelbar');
+mbar.innerHTML = `<span class="lbl">Modelo</span>` + Object.entries(MODELS)
+  .map(([k,v])=>`<button data-m="${k}"><b>${v.name}</b><small>${v.sub}</small></button>`).join('');
+mbar.addEventListener('click', e=>{
+  const b = e.target.closest('[data-m]'); if(!b) return;
+  M.model = +b.dataset.m; needFrame = true; refresh();
+});
+
+const VIEWS = [['closed','Funda cerrada'],['open','Solapa abierta'],['case','Solo el estuche']];
+const vb = document.getElementById('viewbtns');
+vb.innerHTML = VIEWS.map(([k,n])=>`<button data-view="${k}">${n}</button>`).join('');
+vb.addEventListener('click', e=>{
+  const b = e.target.closest('[data-view]'); if(!b) return;
+  M.view = b.dataset.view; needFrame = true; refresh();
+});
+
+document.querySelectorAll('nav button').forEach(b=> b.addEventListener('click', ()=>{
+  document.querySelectorAll('nav button').forEach(x=>x.classList.remove('on'));
+  document.querySelectorAll('.tab').forEach(x=>x.classList.remove('on'));
+  b.classList.add('on');
+  document.getElementById(b.dataset.tab).classList.add('on');
+  if(b.dataset.tab === 'view3d'){ onResize(); needFrame = true; build(); }
+}));
+document.getElementById('info').addEventListener('click', e=>{
+  if(e.target.tagName === 'H3') document.getElementById('info').classList.toggle('min');
+});
+document.getElementById('reset').addEventListener('click', ()=>{ M = defaults(M.device); refresh(); });
+document.getElementById('btnLaser').addEventListener('click', ()=>
+  download(`funda-airpods-modelo${M.model}-laser-1a1.svg`, laserSvg()));
+document.getElementById('btnPlan').addEventListener('click', ()=>
+  download(`funda-airpods-modelo${M.model}-plano.svg`, `<?xml version="1.0" encoding="UTF-8"?>\n` + planSvg(true, true)));
+document.getElementById('btnPrint').addEventListener('click', ()=> print());
+document.getElementById('planCtl').addEventListener('change', drawPlan);
+
+/* ───────────────────────── info y textos ───────────────────────── */
+function refresh(){
+  // coherencia mínima
+  M.r = Math.min(M.r, (M.D + M.e + M.t)/2 - 0.2);
+  M.wFlap = Math.min(M.wFlap, geo().P2);
+  syncControls();
+  mbar.querySelectorAll('[data-m]').forEach(b=> b.classList.toggle('on', +b.dataset.m === M.model));
+  vb.querySelectorAll('[data-view]').forEach(b=> b.classList.toggle('on', b.dataset.view === M.view));
+  build(); drawInfo(); drawPlan(); drawBuild();
+}
+function areaOf(){
+  const ps = pieces();
+  return ps.reduce((a,p)=> a + pieceBox(p).w * pieceBox(p).h, 0) / 100;  // cm² del rectángulo envolvente
+}
+function stitchCount(){ return pieces().reduce((a,p)=> a + p.holes.length, 0); }
+
+function drawInfo(){
+  const g = geo(), dev = DEVICES[M.device];
+  const ps = pieces();
+  const fits = M.hWall >= M.H + LIFT() - 1;
+  const el = document.getElementById('info');
+  el.innerHTML = `<h3 title="Clic para plegar">▾ ${MODELS[M.model].name}</h3>
+  <ul>
+    <li>Estuche: <b>${fmt(M.W)} × ${fmt(M.H)} × ${fmt(M.D)} mm</b>${M.device==='pro2'?' (medida oficial de Apple)':''}</li>
+    <li>Hueco interior: ${fmt(g.Wi)} × ${fmt(M.hWall)} × ${fmt(g.Di)} mm</li>
+    <li>Cuero de <b>${fmt(M.t)} mm</b> · holgura ${fmt(M.e)} mm</li>
+    <li>Piezas: ${ps.map(p=>`${p.id} (${fmt(p.w)}×${fmt(p.h)})`).join(' · ')}</li>
+    <li>Cuero necesario ≈ <b>${fmt(areaOf())} cm²</b> con los recortes</li>
+    <li>${stitchCount()} agujeros a paso de ${fmt(M.pitch)} mm</li>
+    <li class="${fits ? 'okk' : 'warn'}">${fits
+      ? `La pared tapa el estuche entero (${fmt(M.hWall - M.H - LIFT())} mm de aire arriba).`
+      : `El estuche asoma ${fmt(M.H + LIFT() - M.hWall)} mm por encima del canto.`}</li>
+    ${M.flapL > 4 && M.flapL - M.snap - flapOver(g) < 3
+      ? `<li class="warn">La solapa se queda corta: para que el broche caiga 3 mm por debajo del canto hacen falta ≥ ${fmt(flapOver(g) + M.snap + 3)} mm.</li>`
+      : M.flapL > 4 ? `<li class="okk">El broche cae ${fmt(M.flapL - M.snap - flapOver(g))} mm por debajo del canto del frente.</li>` : ''}
+  </ul>`;
+}
+
+function drawPlan(){
+  const withDims = document.getElementById('chkDims').checked;
+  const withHoles = document.getElementById('chkHoles').checked;
+  document.getElementById('planSvg').innerHTML = planSvg(withDims, withHoles);
+  const ps = pieces();
+  document.getElementById('cutlist').innerHTML = `
+  <h3>Lista de corte</h3>
+  <table class="cut"><tr><th>Pieza</th><th>Medida envolvente</th><th>Agujeros</th><th>Notas</th></tr>
+  ${ps.map(p=>`<tr><td><b>${p.id}</b> ${p.name}</td><td>${fmt(p.w)} × ${fmt(p.h)} mm</td>
+    <td>${p.holes.length} de Ø${fmt(M.hole)}${p.snaps.length?` + ${p.snaps.length} broche`:''}</td>
+    <td>${p.notes.join('<br>')}</td></tr>`).join('')}
+  </table>
+  <div class="card"><h4>Cómo leer el plano</h4>
+    <ul>
+      <li><span class="badge cut">rojo</span> contorno de corte, ya incluye el margen de costura de ${fmt(M.sa)} mm.</li>
+      <li><span class="badge hole">azul</span> agujeros de costura sobre la línea cosida y centros de broche (el círculo punteado es el disco del broche, Ø 8.8 mm).</li>
+      <li><span class="badge fold">marrón</span> pliegues: se marcan con punzón romo y se doblan, nunca se cortan.</li>
+    </ul>
+  </div>`;
+}
+
+function drawBuild(){
+  const g = geo(), ps = pieces();
+  const steps = M.model === 1 ? [
+    `Cortar la pieza A (${fmt(ps[0].w)} × ${fmt(ps[0].h)} mm). Si el cuero tiene lomo, que la fibra más firme caiga en el dorso y la solapa.`,
+    `Rebajar a la mitad del grosor los ${fmt(M.sa)} mm de los dos bordes largos y una banda de 20 mm en la bisagra de la solapa: así el pliegue no abulta.`,
+    `Marcar los dos pliegues con punzón romo y doblar en seco. Para el fondo conviene humedecer apenas el cuero y dejarlo plegado una hora.`,
+    `Teñir el canto, bruñirlo con goma arábiga y repasarlo. Hacelo ahora: con la funda armada el canto interior no se alcanza.`,
+    `Punzonar los ${ps[0].holes.length} agujeros a ${fmt(M.sa)} mm del borde y paso de ${fmt(M.pitch)} mm, con el cuero ya plegado para que las dos caras coincidan.`,
+    `Coser los dos laterales con punto de silla, hilo encerado 0.6 mm, empezando y terminando con dos puntadas hacia atrás.`,
+    `Colocar el broche: hembra en la punta de la solapa (a ${fmt(M.snap)} mm) y macho en el frente. Probá primero con la funda armada y el estuche adentro, y recién ahí remachá.`,
+    `Bruñir el canto exterior, pasar grasa de caballo y dejar secar 24 h antes de usarla.`,
+  ] : [
+    `Cortar la banda A (${fmt(ps[0].w)} × ${fmt(ps[0].h)} mm) y la base B (${fmt(ps[1].w)} × ${fmt(ps[1].h)} mm).`,
+    `Rebajar los dos extremos verticales de la banda y los ${fmt(M.sa)} mm del borde inferior; rebajar también el canto de la base.`,
+    `Teñir y bruñir el canto superior de la banda y todo el contorno de la solapa antes de armar.`,
+    `Punzonar la banda y la base con el mismo paso de ${fmt(M.pitch)} mm: los agujeros de la base y los del borde inferior tienen que coincidir uno a uno.`,
+    `Cerrar la costura vertical de la banda solapando los dos extremos ${fmt(M.sa)} mm, con el empalme en el lateral.`,
+    `Coser la base al tubo desde adentro, avanzando de a poco y tensando el cuero sobre un molde (el propio estuche envuelto en film sirve).`,
+    `Dar forma en húmedo con el estuche adentro y dejar secar: el modelo 2 mantiene la forma, es su gracia.`,
+    `Colocar el broche de la solapa y bruñir el canto de la base.`,
+  ];
+  document.getElementById('buildtext').innerHTML = `
+  <div class="card"><h4>Materiales</h4><ul>
+    <li>Cuero curtido al vegetal de <b>${fmt(M.t)} mm</b> (${(M.t*2.5).toFixed(0)}–${(M.t*2.5+1).toFixed(0)} oz), unos <b>${fmt(areaOf())} cm²</b>.</li>
+    <li>Hilo encerado de 0.6 mm y dos agujas romas, lezna o punzón de ${fmt(M.hole)} mm.</li>
+    <li>Un broche de presión de 10 mm (hembra + macho + dos remaches) y su matriz.</li>
+    <li>Tinte de canto, goma arábiga y grasa de caballo o cera.</li>
+  </ul></div>
+  <div class="card"><h4>Paso a paso</h4><ol>${steps.map(s=>`<li>${s}</li>`).join('')}</ol></div>
+  <div class="card"><h4>Por qué la tira sale de ${fmt(g.P2)} mm de ancho</h4>
+    <p style="margin:0">El estuche mide ${fmt(M.W)} × ${fmt(M.D)} mm de sección. Con ${fmt(M.e)} mm de holgura y ${fmt(M.t)} mm de cuero,
+    la fibra neutra recorre un contorno de ${fmt(g.wm)} × ${fmt(g.dm)} mm con esquinas de ${fmt(g.rmax)} mm, o sea <b>${fmt(g.P)} mm</b> de
+    perímetro. Al plegar la tira ese perímetro se reparte en dos mitades iguales: cada una mide ${fmt(g.P2)} mm, y ese es el ancho útil
+    entre costuras. Los ${fmt(M.sa)} mm de margen van por fuera, a cada lado.</p></div>
+  <div class="card"><h4>Diferencia entre los dos modelos</h4><ul>
+    <li><b>Modelo 1</b> — una sola pieza, dos costuras, fondo plegado. Más rápido y más blando: el fondo se pellizca y la funda queda
+    como un sobre. Es el que yo haría primero para gastar el retazo.</li>
+    <li><b>Modelo 2</b> — banda más base ovalada. Tres costuras y más trabajo, pero el estuche entra y sale derecho y la funda se
+    sostiene sola de pie. Pide cuero más firme.</li>
+  </ul></div>`;
+}
+
+/* ───────────────────────── arranque ───────────────────────── */
+buildControls();
+refresh();
+onResize();
+setTimeout(onResize, 60);
+</script>
+</body>
+</html>
